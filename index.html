@@ -9,6 +9,7 @@
 
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
   <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+  <script async src="https://js.stripe.com/v3/buy-button.js"></script>
 
   <style>
     :root {
@@ -263,21 +264,13 @@
                 <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>No watermark — exactly the artwork you previewed</span></li>
                 <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Instant download — no waiting, no account</span></li>
               </ul>
-              <button class="btn primary big" id="payButton" type="button">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
-                <span>Pay <span data-price></span> securely</span>
-              </button>
+              <stripe-buy-button
+                buy-button-id="buy_btn_1UiwPOC56gxDJoAlJMZzbGyW"
+                publishable-key="pk_test_51UiErAC56gxDJoAlwrrCIhMAX2fenzrv1ACj3nUkRowA90C8NSsfvuCf7uflHtCYeY9tnvPXRedtt9OobpHbmdA6006nx2xDxD"
+              >
+              </stripe-buy-button>
               <p class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/></svg>Secure checkout by Stripe. We never see your card details.</p>
-              <p class="fine" id="checkoutHint" style="text-align:center">Checkout opens in a small window — keep this tab open so your artwork is waiting for you.</p>
-            </div>
-
-            <!-- waiting for the checkout window -->
-            <div class="pay-mode waiting" data-for="waiting" hidden>
-              <div class="spinner" aria-hidden="true"></div>
-              <h3>Waiting for your payment…</h3>
-              <p id="waitingText">Complete checkout in the small window. This page will unlock automatically — please keep it open.</p>
-              <button class="btn ghost" id="reopenCheckout" type="button">Bring checkout window back</button>
-              <button class="link-btn" id="cancelWait" type="button">Cancel</button>
+              <p class="fine" style="text-align:center"><strong>Heads up:</strong> checkout takes over this page. After paying you’ll come back here — upload your ZIP again (we never keep it) and your artwork unlocks automatically, no second payment.</p>
             </div>
 
             <!-- paid, artwork ready -->
@@ -364,9 +357,9 @@
     // -----------------------------------------------------------------------
     // CONFIGURATION
     // -----------------------------------------------------------------------
-    // Create a Stripe Payment Link in the Stripe Dashboard and paste it here.
-    // Its success URL must be:  https://YOUR-SITE/?payment=success&popup=1
-    const STRIPE_PAYMENT_LINK = "https://buy.stripe.com/test_28EcN4czG3YZcV13UP1oI00";
+    // Checkout is the Stripe Buy Button in the markup above. In the Stripe
+    // Dashboard, set that button's confirmation redirect ("Don't show
+    // confirmation page") to:  https://YOUR-SITE/?payment=success
     const PRICE_LABEL = "£2";
 
     // -----------------------------------------------------------------------
@@ -510,7 +503,6 @@ def generate_artwork(zip_path, width, height):
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const DOWNLOAD_NAME = "garmin-artwork-high-resolution.png";
     const ZIP_PATH = "/tmp/garmin-export.zip";
-    const PAYMENT_MESSAGE = { type: "artworkPaymentSuccess" };
 
     // -----------------------------------------------------------------------
     // STATE — all in memory. Nothing is written to cookies, localStorage,
@@ -520,20 +512,11 @@ def generate_artwork(zip_path, width, height):
     let uploadedFile = null;     // a reference to the chosen File (not a copy of its bytes)
     let highResBlob = null;      // the one-and-only render (3000 x 2400 PNG)
     let isPaid = new URLSearchParams(location.search).get("payment") === "success";
-    let checkoutState = "idle";  // "idle" | "waiting"
-    let awaitingPayment = false; // true from "Pay" until paid or cancelled
-    let popupRef = null;
-    let pollTimer = null;
     let hasDownloaded = false;
     let paintedMode = "";
     let paintedBlob = null;
     let isGenerating = false;
     let sheetUrl = null;
-
-    // Second channel for the "paid" message. On iOS the checkout opens as a
-    // normal tab and the opener link can be lost, so we don't rely on it alone.
-    let payChannel = null;
-    try { if ("BroadcastChannel" in window) payChannel = new BroadcastChannel("heart-story-payment"); } catch (error) {}
 
     // Clean up anything an earlier version of this page may have stored.
     try { indexedDB.deleteDatabase("your-story-garmin"); } catch (error) {}
@@ -544,20 +527,15 @@ def generate_artwork(zip_path, width, height):
     const dropTitle = $("dropTitle"), dropHint = $("dropHint");
     const fileError = $("fileError"), genError = $("genError"), payNotice = $("payNotice");
     const generateButton = $("generatePreview");
-    const payButton = $("payButton"), reopenButton = $("reopenCheckout"), cancelWaitButton = $("cancelWait");
-    const downloadButton = $("downloadButton"), downloadLabel = $("downloadLabel"), downloadNote = $("downloadNote");
+        const downloadButton = $("downloadButton"), downloadLabel = $("downloadLabel"), downloadNote = $("downloadNote");
     const canvas = $("preview"), ctx = canvas.getContext("2d");
     const statusPill = $("statusPill"), statusText = $("statusText"), stageDims = $("stageDims"), stageNote = $("stageNote");
     const stageBusy = $("stageBusy"), busyMessage = $("busyMessage");
 
     document.querySelectorAll("[data-price]").forEach(node => { node.textContent = PRICE_LABEL; });
 
-    // iOS wording: checkout is a new tab there, not a small window.
     if (IS_IOS) {
       $("iosHelp").hidden = false;
-      $("checkoutHint").textContent = "Checkout opens in a new tab. When you’ve paid, come back to this tab — your artwork is waiting here.";
-      $("waitingText").textContent = "Finish checkout in the new tab, then return to this one. It unlocks automatically — please don’t close it.";
-      reopenButton.textContent = "Reopen checkout";
       downloadLabel.textContent = "Save full-resolution PNG";
     }
 
@@ -621,7 +599,7 @@ def generate_artwork(zip_path, width, height):
       let mode;
       if (hasArt && isPaid) mode = "success";
       else if (isPaid) mode = "pending";
-      else if (hasArt) mode = checkoutState === "waiting" ? "waiting" : "ready";
+      else if (hasArt) mode = "ready";
       else mode = "locked";
       document.querySelectorAll(".pay-mode").forEach(node => { node.hidden = node.dataset.for !== mode; });
       setStep("step3", mode === "locked" ? "locked" : mode === "success" ? "done" : "active");
@@ -887,101 +865,6 @@ bytes(result)
     });
 
     // -----------------------------------------------------------------------
-    // Step 3 — pay
-    // Desktop: a small pop-up window. iOS: a new tab (iOS ignores window sizes).
-    // Either way this tab, and the artwork in it, stay put.
-    // -----------------------------------------------------------------------
-    function startCheckout() {
-      hideNotice(payNotice);
-      if (STRIPE_PAYMENT_LINK.includes("REPLACE_ME")) {
-        showNotice(payNotice, "Payments aren’t set up yet — add your Stripe Payment Link in index.html.");
-        return;
-      }
-      const features = IS_IOS ? "" : "popup=yes,width=520,height=760,resizable=yes,scrollbars=yes";
-      popupRef = window.open(STRIPE_PAYMENT_LINK, "stripeCheckout", features);
-      if (!popupRef) {
-        showNotice(payNotice, IS_IOS
-          ? "Your browser blocked the checkout tab. Please allow pop-ups for this site in your Safari settings and try again — checkout opens in a new tab so your artwork stays safe in this one."
-          : "Your browser blocked the checkout window. Please allow pop-ups for this site and try again — checkout opens in a small window so your artwork stays safe in this tab.");
-        return;
-      }
-      awaitingPayment = true;
-      checkoutState = "waiting";
-      render();
-      watchCheckoutWindow();
-    }
-
-    // If the checkout window closes without us hearing about a payment, say so clearly.
-    function watchCheckoutWindow() {
-      clearInterval(pollTimer);
-      pollTimer = setInterval(() => {
-        if (popupRef && !popupRef.closed) return;
-        clearInterval(pollTimer);
-        setTimeout(() => {   // grace period for the success message to arrive (slower on iOS)
-          if (!isPaid && checkoutState === "waiting") {
-            checkoutState = "idle";
-            showNotice(payNotice, "The checkout window was closed before payment was confirmed. Your artwork is still here — you can try again whenever you’re ready.");
-            render();
-          }
-        }, 2500);
-      }, 500);
-    }
-
-    // Timers are paused while this tab is in the background; pick up again on return.
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && checkoutState === "waiting") watchCheckoutWindow();
-    });
-
-    payButton.addEventListener("click", startCheckout);
-    reopenButton.addEventListener("click", () => {
-      // iOS can't focus another tab from script, so re-opening the named tab is the way back to it.
-      if (!IS_IOS && popupRef && !popupRef.closed) popupRef.focus();
-      else startCheckout();
-    });
-    cancelWaitButton.addEventListener("click", () => {
-      clearInterval(pollTimer);
-      awaitingPayment = false;
-      checkoutState = "idle";
-      render();
-    });
-
-    // Runs inside the checkout window/tab after Stripe redirects back here.
-    function isPopupSuccess() {
-      const params = new URLSearchParams(location.search);
-      return params.get("payment") === "success" && params.get("popup") === "1";
-    }
-    function hasLiveOpener() {
-      try { return !!(window.opener && !window.opener.closed); } catch (error) { return false; }
-    }
-    function announcePayment() {
-      try { if (hasLiveOpener()) window.opener.postMessage(PAYMENT_MESSAGE, location.origin); } catch (error) {}
-      try { if (payChannel) payChannel.postMessage(PAYMENT_MESSAGE); } catch (error) {}
-    }
-
-    // The original tab hears about the payment and unlocks from memory.
-    function onPaymentSuccess() {
-      clearInterval(pollTimer);
-      awaitingPayment = false;
-      checkoutState = "idle";
-      isPaid = true;
-      hideNotice(payNotice);
-      render();
-      window.focus();
-      scrollToStage();
-    }
-    window.addEventListener("message", event => {
-      if (event.origin !== location.origin) return;
-      if (!event.data || event.data.type !== PAYMENT_MESSAGE.type) return;
-      onPaymentSuccess();
-    });
-    if (payChannel) {
-      payChannel.addEventListener("message", event => {
-        if (!event.data || event.data.type !== PAYMENT_MESSAGE.type) return;
-        if (awaitingPayment) onPaymentSuccess();   // ignore other tabs that never started checkout
-      });
-    }
-
-    // -----------------------------------------------------------------------
     // Download / save
     // -----------------------------------------------------------------------
     function downloadFile(url, filename) {
@@ -1052,17 +935,6 @@ bytes(result)
     // -----------------------------------------------------------------------
     render();
 
-    if (isPaid && isPopupSuccess()) {
-      // We are the checkout window/tab. Tell the original tab, then close if it is alive.
-      const openerAlive = hasLiveOpener();
-      announcePayment();
-      if (openerAlive) { try { window.close(); } catch (error) {} }
-      // Still here (iOS often refuses to close, or the original tab is gone): explain what to do.
-      setTimeout(() => {
-        showNotice(payNotice, "Payment confirmed. Switch back to the tab where you started — your artwork unlocks there. If that tab is gone, upload your ZIP here and it will unlock with no second payment.");
-        try { payNotice.scrollIntoView({ block: "center" }); } catch (error) {}
-      }, 500);
-    }
   </script>
 </body>
 </html>
