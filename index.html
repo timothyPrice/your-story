@@ -270,7 +270,7 @@
               >
               </stripe-buy-button>
               <p class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/></svg>Secure checkout by Stripe. We never see your card details.</p>
-              <p class="fine" style="text-align:center"><strong>Heads up:</strong> checkout takes over this page. After paying you’ll come back here — upload your ZIP again (we never keep it) and your artwork unlocks automatically, no second payment.</p>
+              <p class="fine" id="checkoutNote" style="text-align:center"><strong>Heads up:</strong> checkout takes over this page. Your artwork is kept safely in this browser while you pay — when you come back it unlocks automatically, ready to download.</p>
             </div>
 
             <!-- paid, artwork ready -->
@@ -283,7 +283,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
                 <span id="downloadLabel">Download full-resolution PNG</span>
               </button>
-              <p class="fine" id="downloadNote"><strong>Save it now:</strong> we don’t keep a copy of your artwork. If you close or refresh this page you’ll need to upload your ZIP again.</p>
+              <p class="fine" id="downloadNote"><strong>Save it now:</strong> we keep no copy on our servers. It’s stored in this browser only until you download it.</p>
             </div>
 
             <!-- paid, but this page has no artwork yet (e.g. returned in a new tab) -->
@@ -292,7 +292,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
                 Payment confirmed
               </div>
-              <p class="fine" style="margin-top:0">Upload your Garmin ZIP in step 1 and create your artwork — it will unlock automatically, no second payment needed.</p>
+              <p class="fine" style="margin-top:0">We couldn’t find your earlier artwork in this browser. Upload your Garmin ZIP in step 1 and create your artwork — it will unlock automatically, no second payment needed.</p>
             </div>
 
             <p class="notice info" id="payNotice" role="status" hidden></p>
@@ -323,7 +323,7 @@
       <h2 id="faqTitle">Good to know</h2>
       <details>
         <summary>Is my data uploaded anywhere?</summary>
-        <p>No. Your ZIP is read and drawn entirely inside your browser. Nothing is sent to a server and nothing is saved on your device — not the ZIP, not the artwork.</p>
+        <p>No. Your ZIP is read and drawn entirely inside your browser. Nothing is sent to a server. Your ZIP is never stored; only the finished artwork is held in this browser while you pay, and it is deleted once you’ve downloaded it (or after 24 hours).</p>
       </details>
       <details>
         <summary>What do I get when I pay?</summary>
@@ -331,7 +331,7 @@
       </details>
       <details>
         <summary>Can I come back and download it later?</summary>
-        <p>Because nothing is stored, please download your file as soon as you’ve paid. If you close or refresh the page, upload your ZIP again to rebuild it.</p>
+        <p>Please download it as soon as you’ve paid. Your artwork stays in this browser (not on any server) until you download it or 24 hours pass. If your browser cleared it, just upload your ZIP again and it unlocks with no second payment.</p>
       </details>
     </section>
   </main>
@@ -588,7 +588,7 @@ def generate_artwork(zip_path, width, height):
       dropzone.classList.toggle("has-file", hasFile);
 
       // Step 2
-      setStep("step2", !hasFile ? "locked" : hasArt ? "done" : "active");
+      setStep("step2", hasArt ? "done" : !hasFile ? "locked" : "active");
       generateButton.disabled = !hasFile || isGenerating || hasArt;
       generateButton.textContent = isGenerating ? "Creating your artwork…"
         : hasArt ? "Preview ready ✓"
@@ -793,6 +793,63 @@ bytes(result)
     }
 
     // -----------------------------------------------------------------------
+    // Keeping the finished artwork across the trip to Stripe checkout.
+    // Only the PNG is stored (never the ZIP), only in this browser, and it is
+    // deleted after download or after 24 hours.
+    // -----------------------------------------------------------------------
+    const STORE_DB = "heart-story-pending", STORE_NAME = "art", STORE_KEY = "current";
+    const STORE_MAX_AGE = 24 * 60 * 60 * 1000;
+
+    function idbOpen() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) { reject(new Error("IndexedDB unavailable")); return; }
+        let request;
+        try { request = indexedDB.open(STORE_DB, 1); } catch (error) { reject(error); return; }
+        request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error("IndexedDB blocked"));
+      });
+    }
+    async function idbRun(mode, action) {
+      const db = await idbOpen();
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, mode);
+          const request = action(tx.objectStore(STORE_NAME));
+          tx.oncomplete = () => resolve(request && request.result);
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error || new Error("Storage aborted"));
+        });
+      } finally { db.close(); }
+    }
+    function clearSavedArtwork() {
+      return idbRun("readwrite", store => store.delete(STORE_KEY)).catch(() => {});
+    }
+    async function saveForCheckout() {
+      if (!highResBlob || isPaid) return;
+      const note = $("checkoutNote");
+      try {
+        const bytes = await readFileBytes(highResBlob);   // ArrayBuffer is the most reliable thing to store on iOS
+        await idbRun("readwrite", store => store.put({ png: bytes.buffer, saved: Date.now() }, STORE_KEY));
+      } catch (error) {
+        console.warn("Could not keep the artwork for checkout:", error);
+        note.innerHTML = "<strong>Heads up:</strong> checkout takes over this page and your browser won’t let us keep your artwork meanwhile. After paying, come back and upload your ZIP again — it unlocks automatically, no second payment.";
+      }
+    }
+    async function restoreSavedArtwork() {
+      try {
+        const record = await idbRun("readonly", store => store.get(STORE_KEY));
+        if (record && record.png && Date.now() - record.saved < STORE_MAX_AGE) {
+          highResBlob = new Blob([record.png], { type: "image/png" });
+          return true;
+        }
+        if (record) await clearSavedArtwork();   // expired
+      } catch (error) { console.warn("Could not restore the artwork:", error); }
+      return false;
+    }
+
+    // -----------------------------------------------------------------------
     // Step 1 — upload
     // -----------------------------------------------------------------------
     async function handleFile(file) {
@@ -854,6 +911,7 @@ bytes(result)
         setBusy("Reading your Garmin data and drawing your spiral…");
         await nextPaint();
         await ensureHighRes();
+        await saveForCheckout();
       } catch (error) {
         console.error(error);
         showNotice(genError, "We couldn’t create the artwork: " + friendlyError(error));
@@ -878,6 +936,7 @@ bytes(result)
 
     function markDownloaded() {
       hasDownloaded = true;
+      clearSavedArtwork();
       downloadLabel.textContent = IS_IOS ? "Save again" : "Download again";
       downloadNote.innerHTML = IS_IOS
         ? "<strong>Done ✓</strong> Check Photos or Files for your artwork. We don’t keep a copy, so please keep it somewhere safe."
@@ -935,6 +994,18 @@ bytes(result)
     // -----------------------------------------------------------------------
     render();
 
+    // Back from Stripe: bring the earlier artwork back so it can be downloaded.
+    if (isPaid && !highResBlob) {
+      setBusy("Restoring your artwork…");
+      restoreSavedArtwork().then(restored => {
+        setBusy(null);
+        if (restored && !uploadedFile) {
+          dropTitle.textContent = "Your earlier upload";
+          dropHint.textContent = "Artwork restored — ready to download";
+        }
+        render();
+      });
+    }
   </script>
 </body>
 </html>
