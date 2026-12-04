@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Turn your Garmin heart-rate history into a personal piece of art. Free preview, private by design." />
+  <title>Your Story — Heart</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M16 16m0 0c0-2 3-2 3 0s-2 5-5 5-7-3-7-7 4-9 9-9 11 5 11 11' fill='none' stroke='%2300d4ff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+
+  <style>
+    :root {
+      --ink: #1d2926;
+      --muted: #5f6d69;
+      --cream: #f5f3ed;
+      --paper: #fbfaf7;
+      --sage: #91a69f;
+      --forest: #31564d;
+      --forest-dark: #27463e;
+      --line: #dddeda;
+      --good: #2f7a56;
+      --bad: #a3382f;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      line-height: 1.5;
+      background:
+        radial-gradient(circle at 88% 6%, rgba(145,166,159,.20), transparent 26rem),
+        var(--cream);
+    }
+    h1, h2, h3, .brand { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+    p { margin: 0; }
+    .shell { width: min(1160px, calc(100% - 40px)); margin-inline: auto; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .skip { position: absolute; left: 12px; top: -60px; z-index: 2000; padding: 10px 14px; border-radius: 8px; background: var(--forest); color: #fff; }
+    .skip:focus { top: 12px; }
+    :focus-visible { outline: 3px solid rgba(49,86,77,.55); outline-offset: 2px; }
+
+    /* ---------- Header ---------- */
+    .topbar { border-bottom: 1px solid rgba(29,41,38,.08); }
+    .bar { height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { font-size: 22px; letter-spacing: -.02em; }
+    .brand span { color: var(--sage); }
+    .privacy-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.55); color: var(--muted); font-size: 12px; font-weight: 600; }
+    .privacy-pill svg { width: 14px; height: 14px; }
+
+    /* ---------- Intro ---------- */
+    .intro { padding: 48px 0 34px; }
+    .intro h1 { max-width: 760px; }
+    .eyebrow { color: var(--forest); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 10px 0 14px; font-size: clamp(38px, 5.6vw, 62px); line-height: 1; letter-spacing: -.04em; }
+    .lead { color: var(--muted); font-size: 18px; line-height: 1.65; max-width: 620px; }
+
+    /* ---------- Studio layout ---------- */
+    .studio { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 40px; align-items: start; padding-bottom: 56px; }
+    .journey { display: grid; gap: 14px; counter-reset: step; }
+    .stage { position: sticky; top: 24px; }
+
+    /* ---------- Steps ---------- */
+    .step { padding: 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); transition: border-color .2s, box-shadow .2s, opacity .2s; }
+    .step[data-state="active"] { border-color: var(--forest); box-shadow: 0 0 0 4px rgba(49,86,77,.08), 0 14px 36px rgba(38,54,49,.08); }
+    .step[data-state="locked"] { opacity: .62; background: rgba(251,250,247,.6); }
+    .step-head { display: grid; grid-template-columns: 38px 1fr; gap: 14px; align-items: center; }
+    .num { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid #c9d0cc; border-radius: 50%; font-family: Georgia, serif; font-size: 16px; background: #fff; }
+    .num svg { display: none; width: 18px; height: 18px; }
+    .step[data-state="active"] .num { background: var(--forest); border-color: var(--forest); color: #fff; }
+    .step[data-state="done"] .num { background: var(--good); border-color: var(--good); color: #fff; }
+    .step[data-state="done"] .num .n { display: none; }
+    .step[data-state="done"] .num svg { display: block; }
+    .step h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
+    .step-sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+    .step-body { margin-top: 18px; }
+
+    /* ---------- Upload ---------- */
+    .dropzone { display: grid; place-items: center; text-align: center; min-height: 150px; padding: 20px; border: 1.5px dashed #a9b8b3; border-radius: 14px; background: rgba(255,255,255,.55); cursor: pointer; transition: .18s ease; }
+    .dropzone:hover, .dropzone.dragging, .dropzone:focus-within { border-color: var(--forest); background: rgba(145,166,159,.12); }
+    .dropzone.has-file { border-style: solid; border-color: var(--good); background: rgba(47,122,86,.06); }
+    .dropzone.is-locked { pointer-events: none; opacity: .7; }
+    .drop-icon { width: 42px; height: 42px; display: grid; place-items: center; margin: 0 auto 10px; border-radius: 50%; background: #e7ece9; color: var(--forest); }
+    .drop-icon svg { width: 20px; height: 20px; }
+    .dropzone strong { display: block; font-size: 15px; word-break: break-word; }
+    .dropzone small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+
+    .help { margin-top: 14px; font-size: 14px; color: var(--muted); }
+    .help summary { cursor: pointer; color: var(--forest); font-weight: 600; }
+    .help p { margin-top: 8px; line-height: 1.6; }
+
+    /* ---------- Buttons & notices ---------- */
+    .btn { width: 100%; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 20px; border: 1px solid transparent; border-radius: 12px; font: 700 15px Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: transform .15s ease, background .15s ease, box-shadow .15s ease; }
+    .btn svg { width: 17px; height: 17px; flex: none; }
+    .btn.primary { background: var(--forest); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--forest-dark); transform: translateY(-1px); box-shadow: 0 10px 24px rgba(49,86,77,.25); }
+    .btn.ghost { background: transparent; color: var(--forest); border-color: #bdc7c3; }
+    .btn.ghost:hover:not(:disabled) { background: #edf1ef; }
+    .btn.big { min-height: 58px; font-size: 16px; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn + .btn { margin-top: 10px; }
+    .link-btn { padding: 0; border: 0; background: none; color: var(--forest); font: 600 14px Inter, sans-serif; text-decoration: underline; cursor: pointer; }
+    .fine { margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .notice { margin-top: 12px; padding: 11px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
+    .notice.error { background: #fbeceb; color: var(--bad); border: 1px solid #efc9c6; }
+    .notice.info { background: #eef3f0; color: var(--forest); border: 1px solid #d3dfd9; }
+
+    /* ---------- Payment step ---------- */
+    .price-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 0; margin-bottom: 14px; border-block: 1px solid var(--line); }
+    .price-row span { color: var(--muted); font-size: 14px; }
+    .price { font-family: Georgia, serif; font-size: 34px; letter-spacing: -.02em; }
+    .perks { display: grid; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; font-size: 14px; }
+    .perks li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; }
+    .perks svg { width: 18px; height: 18px; color: var(--good); margin-top: 1px; }
+    .trust { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 12px; color: var(--muted); font-size: 13px; }
+    .trust svg { width: 14px; height: 14px; }
+    .waiting { text-align: center; padding: 6px 0 2px; }
+    .waiting h3 { margin: 14px 0 6px; font-size: 20px; }
+    .waiting p { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+    .spinner { width: 34px; height: 34px; margin: 0 auto; border: 3px solid #dfe5e2; border-top-color: var(--forest); border-radius: 50%; animation: spin .9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .success-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(47,122,86,.10); color: var(--good); font-weight: 700; }
+    .success-banner svg { width: 22px; height: 22px; flex: none; }
+
+    /* ---------- Preview stage ---------- */
+    .stage-card { overflow: hidden; border: 1px solid rgba(29,41,38,.08); border-radius: 24px; background: var(--paper); box-shadow: 0 24px 70px rgba(38,54,49,.13); }
+    .stage-bar { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+    .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: #eceeea; color: var(--ink); font-weight: 700; font-size: 12px; }
+    .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+    .pill[data-tone="preview"] .dot { background: #d8a031; }
+    .pill[data-tone="unlocked"] { background: rgba(47,122,86,.12); color: var(--good); }
+    .pill[data-tone="unlocked"] .dot { background: var(--good); }
+    .canvas-wrap { position: relative; aspect-ratio: 4 / 3; background: #0a0a0a; }
+    #preview { width: 100%; height: 100%; display: block; }
+    .busy { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: rgba(10,10,10,.78); color: #fff; backdrop-filter: blur(4px); }
+    .busy p { max-width: 320px; font-size: 14px; color: #dfe5e2; }
+    .busy .spinner { border-color: rgba(255,255,255,.2); border-top-color: #00d4ff; }
+    .stage-note { padding: 14px 18px 16px; color: var(--muted); font-size: 13px; text-align: center; }
+
+    /* ---------- FAQ & footer ---------- */
+    .faq { padding: 8px 0 64px; }
+    .faq > * { max-width: 760px; }
+    .faq h2 { font-size: 28px; margin: 0 0 14px; }
+    .faq details { border-top: 1px solid var(--line); padding: 14px 0; }
+    .faq details:last-child { border-bottom: 1px solid var(--line); }
+    .faq summary { cursor: pointer; font-weight: 600; }
+    .faq details p { margin-top: 8px; color: var(--muted); line-height: 1.65; }
+    footer { padding: 26px 0 38px; color: var(--muted); font-size: 12px; text-align: center; border-top: 1px solid rgba(29,41,38,.08); }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 900px) {
+      .studio { grid-template-columns: 1fr; gap: 22px; }
+      .stage { position: static; order: -1; }
+      .intro { padding-top: 32px; }
+      .privacy-pill span { display: none; }
+    }
+    @media (max-width: 480px) {
+      .step { padding: 18px; }
+      .shell { width: calc(100% - 32px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .spinner { animation-duration: 3s; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#studio">Skip to the creator</a>
+
+  <header class="topbar">
+    <div class="shell bar">
+      <div class="brand">Your <span>Heart</span> Story </div>
+      <div class="privacy-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+        <span>Your data stays in your browser</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="shell intro">
+      <div class="eyebrow">A map of what moved you</div>
+      <h1>Years of heartbeats, in one picture.</h1>
+      <p class="lead">Upload your Garmin export and we’ll turn your resting and peak heart rate into a spiral — one turn for every year of your life with a watch on your wrist.</p>
+    </section>
+
+    <section class="shell studio" id="studio">
+      <!-- ========== Journey (left) ========== -->
+      <div class="journey">
+
+        <!-- Step 1 -->
+        <section class="step" id="step1" data-state="active" aria-labelledby="h-step1">
+          <div class="step-head">
+            <span class="num"><span class="n">1</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <div><h2 id="h-step1">Add your Garmin data</h2><p class="step-sub">Upload the ZIP you downloaded from Garmin.</p></div>
+          </div>
+          <div class="step-body">
+            <label class="dropzone" id="dropzone" for="fileInput">
+              <div>
+                <div class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5V14"/></svg></div>
+                <strong id="dropTitle">Drop your ZIP here</strong>
+                <small id="dropHint">or click to browse · ZIP files only</small>
+              </div>
+            </label>
+            <input id="fileInput" class="sr-only" type="file" accept=".zip,application/zip" />
+            <p class="notice error" id="fileError" role="alert" hidden></p>
+            <details class="help">
+              <summary>Where do I get this file?</summary>
+              <p>Sign in at garmin.com, open <strong>Account → Data Management → Export Your Data</strong> and request your export (menu names can change). Garmin emails you a link when it’s ready. Download the ZIP and upload it here exactly as it is — no need to open it.</p>
+            </details>
+          </div>
+        </section>
+
+        <!-- Step 2 -->
+        <section class="step" id="step2" data-state="locked" aria-labelledby="h-step2">
+          <div class="step-head">
+            <span class="num"><span class="n">2</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <div><h2 id="h-step2">See your free preview</h2><p class="step-sub">Drawn on your device — nothing is uploaded.</p></div>
+          </div>
+          <div class="step-body">
+            <button class="btn primary" id="generatePreview" type="button" disabled>Generate free preview</button>
+            <p class="notice error" id="genError" role="alert" hidden></p>
+            <p class="fine" id="genHint">Large exports can take a little while — the first time is the slowest.</p>
+          </div>
+        </section>
+
+        <!-- Step 3 -->
+        <section class="step" id="step3" data-state="locked" aria-labelledby="h-step3">
+          <div class="step-head">
+            <span class="num"><span class="n">3</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <div><h2 id="h-step3">Unlock &amp; download</h2><p class="step-sub" id="step3Sub">Get the full-resolution, watermark-free file.</p></div>
+          </div>
+          <div class="step-body" id="payBody" aria-live="polite">
+
+            <!-- locked -->
+            <div class="pay-mode" data-for="locked">
+              <p class="fine" style="margin-top:0">Create your preview first. Once you’re happy with it, you can unlock the full-resolution file here for <strong data-price></strong>.</p>
+            </div>
+
+            <!-- ready to pay -->
+            <div class="pay-mode" data-for="ready" hidden>
+              <div class="price-row"><span>Full-resolution PNG · one-off</span><strong class="price" data-price></strong></div>
+              <ul class="perks">
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>3000 × 2400 px — print-ready at 10 × 8 in (300 DPI)</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>No watermark — exactly the artwork you previewed</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Instant download — no waiting, no account</span></li>
+              </ul>
+              <button class="btn primary big" id="payButton" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+                <span>Pay <span data-price></span> securely</span>
+              </button>
+              <p class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/></svg>Secure checkout by Stripe. We never see your card details.</p>
+              <p class="fine" style="text-align:center">Checkout opens in a small window — keep this tab open so your artwork is waiting for you.</p>
+            </div>
+
+            <!-- waiting for the checkout window -->
+            <div class="pay-mode waiting" data-for="waiting" hidden>
+              <div class="spinner" aria-hidden="true"></div>
+              <h3>Waiting for your payment…</h3>
+              <p>Complete checkout in the small window. This page will unlock automatically — please keep it open.</p>
+              <button class="btn ghost" id="reopenCheckout" type="button">Bring checkout window back</button>
+              <button class="link-btn" id="cancelWait" type="button">Cancel</button>
+            </div>
+
+            <!-- paid, artwork ready -->
+            <div class="pay-mode" data-for="success" hidden>
+              <div class="success-banner">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+                Payment confirmed — thank you!
+              </div>
+              <button class="btn primary big" id="downloadButton" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+                <span id="downloadLabel">Download full-resolution PNG</span>
+              </button>
+              <p class="fine" id="downloadNote"><strong>Save it now:</strong> we don’t keep a copy of your artwork. If you close or refresh this page you’ll need to upload your ZIP again.</p>
+            </div>
+
+            <!-- paid, but this page has no artwork yet (e.g. returned in a new tab) -->
+            <div class="pay-mode" data-for="pending" hidden>
+              <div class="success-banner">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+                Payment confirmed
+              </div>
+              <p class="fine" style="margin-top:0">Upload your Garmin ZIP in step 1 and create your artwork — it will unlock automatically, no second payment needed.</p>
+            </div>
+
+            <p class="notice info" id="payNotice" role="status" hidden></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ========== Preview (right) ========== -->
+      <aside class="stage" id="stage" aria-label="Artwork preview">
+        <div class="stage-card">
+          <div class="stage-bar">
+            <span class="pill" id="statusPill" data-tone="sample"><span class="dot"></span><span id="statusText">Sample</span></span>
+            <span id="stageDims">Example artwork</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="preview" width="1200" height="900" role="img" aria-label="Spiral artwork of heart rate over the years"></canvas>
+            <div class="busy" id="stageBusy" hidden role="status" aria-live="polite">
+              <div class="spinner" aria-hidden="true"></div>
+              <p id="busyMessage">Working…</p>
+            </div>
+          </div>
+          <p class="stage-note" id="stageNote">This is a sample. Add your Garmin ZIP to see your own.</p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="shell faq" aria-labelledby="faqTitle">
+      <h2 id="faqTitle">Good to know</h2>
+      <details>
+        <summary>Is my data uploaded anywhere?</summary>
+        <p>No. Your ZIP is read and drawn entirely inside your browser. Nothing is sent to a server and nothing is saved on your device — not the ZIP, not the artwork.</p>
+      </details>
+      <details>
+        <summary>What do I get when I pay?</summary>
+        <p>A 3000 × 2400 pixel PNG with no watermark — 10 × 8 inches at 300 DPI, ready to print and frame.</p>
+      </details>
+      <details>
+        <summary>Can I come back and download it later?</summary>
+        <p>Because nothing is stored, please download your file as soon as you’ve paid. If you close or refresh the page, upload your ZIP again to rebuild it.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <div class="shell">
+      <div>Private by design · Your Garmin data is processed in your browser and never uploaded · Payments by Stripe</div>
+      <div>Not affiliated with, endorsed by or sponsored by Garmin Ltd. Garmin is a trademark of Garmin Ltd.</div>
+    </div>
+  </footer>
+
+  <script>
+    // -----------------------------------------------------------------------
+    // CONFIGURATION
+    // -----------------------------------------------------------------------
+    // Create a Stripe Payment Link in the Stripe Dashboard and paste it here.
+    // Its success URL must be:  https://YOUR-SITE/?payment=success&popup=1
+    const STRIPE_PAYMENT_LINK = "https://buy.stripe.com/test_28EcN4czG3YZcV13UP1oI00";
+    const PRICE_LABEL = "£2";
+
+    // -----------------------------------------------------------------------
+    // PYTHON ARTWORK
+    // -----------------------------------------------------------------------
+    // Reads the UDSFile_*.json files in the uploaded ZIP and draws a spiral of
+    // resting (cyan) and max (pink) heart rate, one turn per year, with
+    // 1 January at the top. Returns PNG bytes.
+    //   zip_bytes: bytes of the uploaded ZIP
+    //   width, height: output size in pixels
+    const PYTHON_ARTWORK_SOURCE = `
+
+import io
+import json
+import math
+import zipfile
+from datetime import datetime
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+
+def _read_hr_rows(zip_bytes):
+    """Read daily heart-rate records from the UDSFile_*.json files in the ZIP."""
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(bytes(zip_bytes)))
+    except zipfile.BadZipFile:
+        raise ValueError("That file is not a valid ZIP archive.")
+
+    names = [
+        n for n in archive.namelist()
+        if not n.startswith("__MACOSX/")
+        and n.split("/")[-1].startswith("UDSFile_")
+        and n.lower().endswith(".json")
+    ]
+    if not names:
+        raise ValueError("No UDSFile_*.json files found inside the ZIP.")
+
+    by_date = {}
+    for name in sorted(names):
+        try:
+            data = json.loads(archive.read(name).decode("utf-8-sig"))
+        except ValueError:
+            continue  # skip unreadable files
+        records = data if isinstance(data, list) else [data]
+        for rec in records:
+            if not isinstance(rec, dict):
+                continue
+            try:
+                date_obj = datetime.strptime(str(rec.get("calendarDate"))[:10], "%Y-%m-%d")
+                resting = float(rec.get("restingHeartRate") or 0)
+                maximum = float(rec.get("maxHeartRate") or 0)
+            except (ValueError, TypeError):
+                continue
+            if resting > 0 and maximum > 0:
+                by_date[date_obj] = (resting, maximum)
+
+    if not by_date:
+        raise ValueError("No resting / max heart-rate data found in the ZIP.")
+
+    dates = sorted(by_date)
+    return dates, [by_date[d][0] for d in dates], [by_date[d][1] for d in dates]
+
+
+def _rolling_average(values, window=7):
+    if len(values) < window:
+        return values
+    out = []
+    for i in range(len(values)):
+        start = max(0, i - window // 2)
+        end = min(len(values), i + window // 2 + 1)
+        out.append(sum(values[start:end]) / (end - start))
+    return out
+
+
+def _spiral_xy(date_obj, min_date, offset_days, hr_value, year_radius=0.002, hr_scale=0.005):
+    """Date + heart rate -> spiral (x, y). 1 January points straight up."""
+    days = (date_obj - min_date).days + offset_days
+    angle = math.pi / 2 - math.radians((days % 365.25) * 360.0 / 365.25)
+    radius = days * year_radius + hr_value * hr_scale
+    return radius * math.cos(angle), radius * math.sin(angle)
+
+
+def _segments(dates, values, min_date, offset_days):
+    """Spiral coordinates, split wherever there is a gap of more than a day."""
+    segments, current = [], []
+    for i, d in enumerate(dates):
+        xy = _spiral_xy(d, min_date, offset_days, values[i])
+        if i > 0 and (d - dates[i - 1]).days > 1 and current:
+            segments.append(current)
+            current = []
+        current.append(xy)
+    if current:
+        segments.append(current)
+    return segments
+
+
+def generate_artwork(zip_bytes, width, height):
+    dates, resting, maximum = _read_hr_rows(zip_bytes)
+    resting = _rolling_average(resting)
+    maximum = _rolling_average(maximum)
+
+    min_date = dates[0]
+    # Days between 1 January of the first year and the first reading, so the
+    # spiral is anchored with 1 January at the top.
+    offset_days = (min_date - datetime(min_date.year, 1, 1)).days
+
+    bg = "#0a0a0a"
+    dpi = 100
+    fig = plt.figure(figsize=(width / dpi, height / dpi), dpi=dpi, facecolor=bg)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_facecolor(bg)
+
+    # Line weight scales with image size so preview and hi-res look the same.
+    line_px = max(1.2, 0.0015 * min(width, height))
+    lw = line_px * 72.0 / dpi
+
+    for values, colour in ((resting, "#00d4ff"), (maximum, "#ff006e")):
+        for seg in _segments(dates, values, min_date, offset_days):
+            xs, ys = zip(*seg)
+            ax.plot(xs, ys, color=colour, linewidth=lw, alpha=0.9)
+
+    ax.set_aspect("equal")
+    ax.margins(0.03)
+    ax.axis("off")
+
+    out = io.BytesIO()
+    fig.savefig(out, format="png", dpi=dpi, facecolor=bg, edgecolor="none",
+                pil_kwargs={"dpi": (300, 300)})
+    plt.close(fig)
+    return out.getvalue()
+`;
+
+    // -----------------------------------------------------------------------
+    // STATE — all in memory. Nothing is written to cookies, localStorage,
+    // sessionStorage, IndexedDB or the cache.
+    // -----------------------------------------------------------------------
+    let pyodidePromise = null;   // Python is loaded once, then shared
+    let uploadedZipBytes = null;
+    let highResBlob = null;      // the one-and-only render (3000 x 2400 PNG)
+    let isPaid = new URLSearchParams(location.search).get("payment") === "success";
+    let checkoutState = "idle";  // "idle" | "waiting"
+    let popupRef = null;
+    let pollTimer = null;
+    let hasDownloaded = false;
+    let paintedMode = "";
+    let paintedBlob = null;
+    let isGenerating = false;
+
+    // Clean up anything an earlier version of this page may have stored.
+    try { indexedDB.deleteDatabase("your-story-garmin"); } catch (error) {}
+    try { localStorage.removeItem("artworkPaymentConfirmed"); } catch (error) {}
+
+    const $ = id => document.getElementById(id);
+    const dropzone = $("dropzone"), fileInput = $("fileInput");
+    const dropTitle = $("dropTitle"), dropHint = $("dropHint");
+    const fileError = $("fileError"), genError = $("genError"), payNotice = $("payNotice");
+    const generateButton = $("generatePreview");
+    const payButton = $("payButton"), reopenButton = $("reopenCheckout"), cancelWaitButton = $("cancelWait");
+    const downloadButton = $("downloadButton"), downloadLabel = $("downloadLabel"), downloadNote = $("downloadNote");
+    const canvas = $("preview"), ctx = canvas.getContext("2d");
+    const statusPill = $("statusPill"), statusText = $("statusText"), stageDims = $("stageDims"), stageNote = $("stageNote");
+    const stageBusy = $("stageBusy"), busyMessage = $("busyMessage");
+
+    document.querySelectorAll("[data-price]").forEach(node => { node.textContent = PRICE_LABEL; });
+
+    // -----------------------------------------------------------------------
+    // Small UI helpers
+    // -----------------------------------------------------------------------
+    function showNotice(node, message) { node.textContent = message; node.hidden = false; }
+    function hideNotice(node) { node.hidden = true; node.textContent = ""; }
+    function setBusy(message) {
+      if (message) { busyMessage.textContent = message; stageBusy.hidden = false; }
+      else { stageBusy.hidden = true; }
+    }
+    const nextPaint = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 30)));
+    const isNarrow = () => window.matchMedia("(max-width: 900px)").matches;
+    function scrollToStage() {
+      if (isNarrow()) $("stage").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // Python exceptions arrive as long tracebacks; show just the last line.
+    function friendlyError(error) {
+      const lines = String(error && error.message || error).trim().split("\n");
+      return lines[lines.length - 1].replace(/^ValueError:\s*/, "");
+    }
+
+    // -----------------------------------------------------------------------
+    // Rendering the page from state — one place decides what every step shows
+    // -----------------------------------------------------------------------
+    function setStep(id, state) { $(id).dataset.state = state; }
+
+    function render() {
+      const hasFile = !!uploadedZipBytes;
+      const hasArt = !!highResBlob;
+
+      // Step 1 — locked once artwork is paid for (one payment = one artwork)
+      const lockUpload = isPaid && hasArt;
+      setStep("step1", hasFile ? "done" : "active");
+      fileInput.disabled = lockUpload;
+      dropzone.classList.toggle("is-locked", lockUpload);
+      dropzone.classList.toggle("has-file", hasFile);
+
+      // Step 2
+      setStep("step2", !hasFile ? "locked" : hasArt ? "done" : "active");
+      generateButton.disabled = !hasFile || isGenerating || hasArt;
+      generateButton.textContent = isGenerating ? "Creating your artwork…"
+        : hasArt ? "Preview ready ✓"
+        : isPaid ? "Create my artwork" : "Generate free preview";
+      $("genHint").hidden = hasArt;
+
+      // Step 3
+      let mode;
+      if (hasArt && isPaid) mode = "success";
+      else if (isPaid) mode = "pending";
+      else if (hasArt) mode = checkoutState === "waiting" ? "waiting" : "ready";
+      else mode = "locked";
+      document.querySelectorAll(".pay-mode").forEach(node => { node.hidden = node.dataset.for !== mode; });
+      setStep("step3", mode === "locked" ? "locked" : mode === "success" ? "done" : "active");
+      $("step3Sub").textContent = mode === "success" ? "Your file is ready."
+        : mode === "pending" ? "Payment received — one more step."
+        : "Get the full-resolution, watermark-free file.";
+
+      // Preview card
+      if (!hasArt) {
+        statusPill.dataset.tone = "sample"; statusText.textContent = "Sample";
+        stageDims.textContent = "Example artwork";
+        stageNote.textContent = "This is a sample. Add your Garmin ZIP to see your own.";
+      } else if (!isPaid) {
+        statusPill.dataset.tone = "preview"; statusText.textContent = "Preview";
+        stageDims.textContent = "Watermarked · 1200 × 900";
+        stageNote.textContent = "This is your artwork. Unlock the full-resolution file to remove the watermark.";
+      } else {
+        statusPill.dataset.tone = "unlocked"; statusText.textContent = "Unlocked";
+        stageDims.textContent = "Full size · 3000 × 2400 px";
+        stageNote.textContent = "Your full-resolution artwork is ready to download.";
+      }
+      paintStage();
+    }
+
+    // -----------------------------------------------------------------------
+    // Painting the preview canvas
+    // -----------------------------------------------------------------------
+    function drawSample() {
+      const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+      ctx.fillStyle = "#0a0a0a";
+      ctx.fillRect(0, 0, w, h);
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = "round";
+      const turns = 6.2, steps = 1100;
+      [["#00d4ff", 0, 0], ["#ff006e", 26, 1]].forEach(([colour, lift, wobble]) => {
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps, angle = t * turns * Math.PI * 2;
+          const r = 26 + t * 330 + lift * (0.35 + t) + (wobble ? 7 * Math.sin(t * 190) + 4 * Math.sin(t * 71) : 3 * Math.sin(t * 40));
+          const x = cx + r * Math.sin(angle), y = cy - r * Math.cos(angle);
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.strokeStyle = colour; ctx.globalAlpha = 0.9; ctx.stroke(); ctx.globalAlpha = 1;
+      });
+    }
+
+    function drawWatermark() {
+      const w = canvas.width, h = canvas.height;
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-Math.PI / 7);
+      ctx.font = "bold 58px Georgia, serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.lineWidth = 2;
+      ctx.fillStyle = "rgba(255,255,255,0.20)";
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      for (let y = -h; y <= h; y += 210) {
+        for (let x = -w; x <= w; x += 380) {
+          const ox = (Math.round(y / 210) % 2) * 190;
+          ctx.strokeText("PREVIEW", x + ox, y);
+          ctx.fillText("PREVIEW", x + ox, y);
+        }
+      }
+      ctx.restore();
+    }
+
+    async function drawArtwork(blob, watermarked) {
+      const url = URL.createObjectURL(blob);
+      try {
+        const image = new Image();
+        await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        if (watermarked) drawWatermark();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    // The preview is the single full-size render, scaled down. When unpaid the
+    // watermark is baked into the canvas; once paid it is redrawn clean.
+    async function paintStage() {
+      const mode = !highResBlob ? "sample" : isPaid ? "clean" : "watermarked";
+      if (mode === paintedMode && highResBlob === paintedBlob) return;
+      paintedMode = mode; paintedBlob = highResBlob;
+      try {
+        if (mode === "sample") drawSample();
+        else await drawArtwork(highResBlob, mode === "watermarked");
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Python (loaded once, run once per upload)
+    // -----------------------------------------------------------------------
+    function initialisePyodide() {
+      if (!pyodidePromise) {
+        pyodidePromise = (async () => {
+          const runtime = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/" });
+          await runtime.loadPackage("matplotlib");  // also loads numpy + Pillow
+          await runtime.runPythonAsync(PYTHON_ARTWORK_SOURCE);
+          return runtime;
+        })();
+        pyodidePromise.catch(() => { pyodidePromise = null; });  // allow a retry
+      }
+      return pyodidePromise;
+    }
+
+    // Python returns PNG bytes as a PyProxy; copy them out in one go.
+    function pythonBytesToBlob(proxy) {
+      let bytes;
+      if (proxy && typeof proxy.getBuffer === "function") {
+        const buffer = proxy.getBuffer();
+        bytes = buffer.data.slice();
+        buffer.release();
+        proxy.destroy();
+      } else {
+        bytes = new Uint8Array(proxy);
+      }
+      return new Blob([bytes], { type: "image/png" });
+    }
+
+    // THE single place Python renders. Full size, once, kept in memory only.
+    async function ensureHighRes() {
+      if (highResBlob) return highResBlob;
+      if (!uploadedZipBytes) return null;
+      const runtime = await initialisePyodide();
+      runtime.globals.set("zip_bytes", uploadedZipBytes);
+      const proxy = await runtime.runPythonAsync(`
+result = generate_artwork(zip_bytes, 3000, 2400)
+bytes(result)
+`);
+      highResBlob = pythonBytesToBlob(proxy);
+      return highResBlob;
+    }
+
+    // -----------------------------------------------------------------------
+    // Step 1 — upload
+    // -----------------------------------------------------------------------
+    async function handleFile(file) {
+      if (!file) return;
+      hideNotice(fileError); hideNotice(genError);
+      if (!file.name.toLowerCase().endsWith(".zip") && file.type !== "application/zip") {
+        showNotice(fileError, "That doesn’t look like a ZIP file. Please choose the .zip you downloaded from Garmin.");
+        return;
+      }
+
+      try {
+        uploadedZipBytes = new Uint8Array(await file.arrayBuffer());
+      } catch (error) {
+        showNotice(fileError, "We couldn’t read that file. Please try again.");
+        return;
+      }
+      highResBlob = null;   // a new upload invalidates any previous render
+      dropTitle.textContent = file.name;
+      const size = file.size >= 1048576 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      dropHint.textContent = `${size} · click to choose a different file`;
+      render();
+
+      // Start loading Python now, while the person reads on, so the preview is quicker.
+      initialisePyodide().catch(error => console.warn("Python warm-up failed:", error));
+    }
+
+    ["dragenter", "dragover"].forEach(type => dropzone.addEventListener(type, event => {
+      event.preventDefault(); dropzone.classList.add("dragging");
+    }));
+    ["dragleave", "drop"].forEach(type => dropzone.addEventListener(type, event => {
+      event.preventDefault(); dropzone.classList.remove("dragging");
+    }));
+    dropzone.addEventListener("drop", event => { if (!fileInput.disabled) handleFile(event.dataTransfer.files[0]); });
+    fileInput.addEventListener("change", event => handleFile(event.target.files[0]));
+
+    // -----------------------------------------------------------------------
+    // Step 2 — create the artwork (the one Python run)
+    // -----------------------------------------------------------------------
+    generateButton.addEventListener("click", async () => {
+      if (!uploadedZipBytes || isGenerating) return;
+      isGenerating = true;
+      hideNotice(genError);
+      render();
+      scrollToStage();
+
+      try {
+        setBusy("Loading the artwork engine… the first time takes a little longer.");
+        await nextPaint();
+        await initialisePyodide();
+        setBusy("Reading your Garmin data and drawing your spiral…");
+        await nextPaint();
+        await ensureHighRes();
+      } catch (error) {
+        console.error(error);
+        showNotice(genError, "We couldn’t create the artwork: " + friendlyError(error));
+      } finally {
+        isGenerating = false;
+        setBusy(null);
+        render();
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // Step 3 — pay (checkout in a pop-up so this tab, and the artwork, stay put)
+    // -----------------------------------------------------------------------
+    function startCheckout() {
+      hideNotice(payNotice);
+      if (STRIPE_PAYMENT_LINK.includes("REPLACE_ME")) {
+        showNotice(payNotice, "Payments aren’t set up yet — add your Stripe Payment Link in index.html.");
+        return;
+      }
+      popupRef = window.open(
+        STRIPE_PAYMENT_LINK,
+        "stripeCheckout",
+        "popup=yes,width=520,height=760,resizable=yes,scrollbars=yes"
+      );
+      if (!popupRef) {
+        showNotice(payNotice, "Your browser blocked the checkout window. Please allow pop-ups for this site and try again — checkout opens in a small window so your artwork stays safe in this tab.");
+        return;
+      }
+      checkoutState = "waiting";
+      render();
+      watchCheckoutWindow();
+    }
+
+    // If the pop-up closes without us hearing about a payment, say so clearly.
+    function watchCheckoutWindow() {
+      clearInterval(pollTimer);
+      pollTimer = setInterval(() => {
+        if (popupRef && !popupRef.closed) return;
+        clearInterval(pollTimer);
+        setTimeout(() => {   // short grace period for the success message to arrive
+          if (!isPaid && checkoutState === "waiting") {
+            checkoutState = "idle";
+            showNotice(payNotice, "The checkout window was closed before payment was confirmed. Your artwork is still here — you can try again whenever you’re ready.");
+            render();
+          }
+        }, 1500);
+      }, 500);
+    }
+
+    payButton.addEventListener("click", startCheckout);
+    reopenButton.addEventListener("click", () => {
+      if (popupRef && !popupRef.closed) popupRef.focus();
+      else startCheckout();
+    });
+    cancelWaitButton.addEventListener("click", () => {
+      clearInterval(pollTimer);
+      checkoutState = "idle";
+      render();
+    });
+
+    // Runs inside the checkout pop-up after Stripe redirects back here.
+    function isPopupSuccess() {
+      const params = new URLSearchParams(location.search);
+      return params.get("payment") === "success" && params.get("popup") === "1";
+    }
+    function completePopupSuccess() {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: "artworkPaymentSuccess" }, location.origin);
+        window.close();
+        return true;
+      }
+      return false;
+    }
+
+    // The original tab hears about the payment and unlocks from memory.
+    window.addEventListener("message", event => {
+      if (event.origin !== location.origin) return;
+      if (event.data?.type !== "artworkPaymentSuccess") return;
+      clearInterval(pollTimer);
+      checkoutState = "idle";
+      isPaid = true;
+      hideNotice(payNotice);
+      render();
+      window.focus();
+      scrollToStage();
+    });
+
+    // -----------------------------------------------------------------------
+    // Download
+    // -----------------------------------------------------------------------
+    function downloadFile(url, filename) {
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    }
+
+    downloadButton.addEventListener("click", () => {
+      if (!highResBlob || !isPaid) return;
+      const url = URL.createObjectURL(highResBlob);
+      downloadFile(url, "garmin-artwork-high-resolution.png");
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      hasDownloaded = true;
+      downloadLabel.textContent = "Download again";
+      downloadNote.innerHTML = "<strong>Downloaded ✓</strong> Check your Downloads folder. We don’t keep a copy, so please store it somewhere safe.";
+    });
+
+    // Nothing is stored, so protect a paid-for artwork from an accidental close.
+    window.addEventListener("beforeunload", event => {
+      if (isPaid && highResBlob && !hasDownloaded) { event.preventDefault(); event.returnValue = ""; }
+    });
+
+    // -----------------------------------------------------------------------
+    // Start-up
+    // -----------------------------------------------------------------------
+    if (isPaid) {
+      const handedBack = isPopupSuccess() && completePopupSuccess();
+      if (!handedBack && isPopupSuccess()) {
+        showNotice(payNotice, "Payment confirmed — you can close this window and return to your artwork.");
+      }
+    }
+    render();
+  </script>
+</body>
+</html>
