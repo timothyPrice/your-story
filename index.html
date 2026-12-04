@@ -27,12 +27,13 @@
 
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     body {
       margin: 0;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       color: var(--ink);
       line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
       background:
         radial-gradient(circle at 88% 6%, rgba(145,166,159,.20), transparent 26rem),
         var(--cream);
@@ -63,7 +64,7 @@
     /* ---------- Studio layout ---------- */
     .studio { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 40px; align-items: start; padding-bottom: 56px; }
     .journey { display: grid; gap: 14px; counter-reset: step; }
-    .stage { position: sticky; top: 24px; }
+    .stage { position: -webkit-sticky; position: sticky; top: 24px; }
 
     /* ---------- Steps ---------- */
     .step { padding: 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); transition: border-color .2s, box-shadow .2s, opacity .2s; }
@@ -95,7 +96,7 @@
     .help p { margin-top: 8px; line-height: 1.6; }
 
     /* ---------- Buttons & notices ---------- */
-    .btn { width: 100%; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 20px; border: 1px solid transparent; border-radius: 12px; font: 700 15px Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: transform .15s ease, background .15s ease, box-shadow .15s ease; }
+    .btn { width: 100%; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 20px; border: 1px solid transparent; border-radius: 12px; font: 700 15px Inter, system-ui, -apple-system, sans-serif; text-decoration: none; cursor: pointer; -webkit-appearance: none; appearance: none; touch-action: manipulation; transition: transform .15s ease, background .15s ease, box-shadow .15s ease; }
     .btn svg { width: 17px; height: 17px; flex: none; }
     .btn.primary { background: var(--forest); color: #fff; }
     .btn.primary:hover:not(:disabled) { background: var(--forest-dark); transform: translateY(-1px); box-shadow: 0 10px 24px rgba(49,86,77,.25); }
@@ -104,7 +105,7 @@
     .btn.big { min-height: 58px; font-size: 16px; }
     .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
     .btn + .btn { margin-top: 10px; }
-    .link-btn { padding: 0; border: 0; background: none; color: var(--forest); font: 600 14px Inter, sans-serif; text-decoration: underline; cursor: pointer; }
+    .link-btn { padding: 10px 12px; border: 0; background: none; color: var(--forest); font: 600 14px Inter, system-ui, -apple-system, sans-serif; text-decoration: underline; cursor: pointer; -webkit-appearance: none; appearance: none; touch-action: manipulation; }
     .fine { margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 1.55; }
     .notice { margin-top: 12px; padding: 11px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
     .notice.error { background: #fbeceb; color: var(--bad); border: 1px solid #efc9c6; }
@@ -137,10 +138,22 @@
     .pill[data-tone="unlocked"] .dot { background: var(--good); }
     .canvas-wrap { position: relative; aspect-ratio: 4 / 3; background: #0a0a0a; }
     #preview { width: 100%; height: 100%; display: block; }
-    .busy { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: rgba(10,10,10,.78); color: #fff; backdrop-filter: blur(4px); }
+    /* iOS 14 and older have no aspect-ratio support */
+    @supports not (aspect-ratio: 4 / 3) {
+      .canvas-wrap { height: 0; padding-bottom: 75%; }
+      #preview { position: absolute; top: 0; left: 0; }
+    }
+    .busy { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: rgba(10,10,10,.78); color: #fff; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
     .busy p { max-width: 320px; font-size: 14px; color: #dfe5e2; }
     .busy .spinner { border-color: rgba(255,255,255,.2); border-top-color: #00d4ff; }
     .stage-note { padding: 14px 18px 16px; color: var(--muted); font-size: 13px; text-align: center; }
+
+    /* ---------- Save sheet (iOS fallback: touch and hold to save) ---------- */
+    .sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(10,10,10,.72); }
+    .sheet-card { width: min(520px, 100%); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 20px; background: var(--paper); text-align: center; }
+    .sheet-card h3 { margin: 0 0 6px; font-size: 22px; }
+    .sheet-card p { margin-bottom: 14px; color: var(--muted); font-size: 14px; }
+    .sheet-card img { display: block; width: 100%; height: auto; margin-bottom: 14px; border-radius: 10px; background: #0a0a0a; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
 
     /* ---------- FAQ & footer ---------- */
     .faq { padding: 8px 0 64px; }
@@ -213,6 +226,7 @@
             <details class="help">
               <summary>Where do I get this file?</summary>
               <p>Sign in at garmin.com, open <strong>Account → Data Management → Export Your Data</strong> and request your export (menu names can change). Garmin emails you a link when it’s ready. Download the ZIP and upload it here exactly as it is — no need to open it.</p>
+              <p id="iosHelp" hidden><strong>On iPhone or iPad:</strong> don’t tap the ZIP in the Files app — that unzips it into a folder. Just tap the box above, choose <em>Browse</em>, and pick the ZIP itself (usually in Downloads).</p>
             </details>
           </div>
         </section>
@@ -256,14 +270,14 @@
                 <span>Pay <span data-price></span> securely</span>
               </button>
               <p class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/></svg>Secure checkout by Stripe. We never see your card details.</p>
-              <p class="fine" style="text-align:center">Checkout opens in a small window — keep this tab open so your artwork is waiting for you.</p>
+              <p class="fine" id="checkoutHint" style="text-align:center">Checkout opens in a small window — keep this tab open so your artwork is waiting for you.</p>
             </div>
 
             <!-- waiting for the checkout window -->
             <div class="pay-mode waiting" data-for="waiting" hidden>
               <div class="spinner" aria-hidden="true"></div>
               <h3>Waiting for your payment…</h3>
-              <p>Complete checkout in the small window. This page will unlock automatically — please keep it open.</p>
+              <p id="waitingText">Complete checkout in the small window. This page will unlock automatically — please keep it open.</p>
               <button class="btn ghost" id="reopenCheckout" type="button">Bring checkout window back</button>
               <button class="link-btn" id="cancelWait" type="button">Cancel</button>
             </div>
@@ -338,6 +352,16 @@
     </div>
   </footer>
 
+  <!-- iOS fallback: shows the full-size image so it can be saved with touch-and-hold -->
+  <div class="sheet" id="saveSheet" role="dialog" aria-modal="true" aria-labelledby="saveSheetTitle" hidden>
+    <div class="sheet-card">
+      <h3 id="saveSheetTitle">Save your artwork</h3>
+      <p>Touch and hold the image, then choose <strong>Add to Photos</strong> or <strong>Save to Files</strong>.</p>
+      <img id="saveSheetImg" alt="Your full-resolution artwork" />
+      <button class="btn primary" id="closeSheet" type="button">Done</button>
+    </div>
+  </div>
+
   <script>
     // -----------------------------------------------------------------------
     // CONFIGURATION
@@ -353,7 +377,7 @@
     // Reads the UDSFile_*.json files in the uploaded ZIP and draws a spiral of
     // resting (cyan) and max (pink) heart rate, one turn per year, with
     // 1 January at the top. Returns PNG bytes.
-    //   zip_bytes: bytes of the uploaded ZIP
+    //   zip_path: path of the ZIP inside Pyodide's in-memory file system
     //   width, height: output size in pixels
     const PYTHON_ARTWORK_SOURCE = `
 
@@ -368,40 +392,41 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
-def _read_hr_rows(zip_bytes):
+def _read_hr_rows(zip_path):
     """Read daily heart-rate records from the UDSFile_*.json files in the ZIP."""
     try:
-        archive = zipfile.ZipFile(io.BytesIO(bytes(zip_bytes)))
+        archive = zipfile.ZipFile(zip_path)
     except zipfile.BadZipFile:
         raise ValueError("That file is not a valid ZIP archive.")
 
-    names = [
-        n for n in archive.namelist()
-        if not n.startswith("__MACOSX/")
-        and n.split("/")[-1].startswith("UDSFile_")
-        and n.lower().endswith(".json")
-    ]
-    if not names:
-        raise ValueError("No UDSFile_*.json files found inside the ZIP.")
-
     by_date = {}
-    for name in sorted(names):
-        try:
-            data = json.loads(archive.read(name).decode("utf-8-sig"))
-        except ValueError:
-            continue  # skip unreadable files
-        records = data if isinstance(data, list) else [data]
-        for rec in records:
-            if not isinstance(rec, dict):
-                continue
+    with archive:
+        names = [
+            n for n in archive.namelist()
+            if not n.startswith("__MACOSX/")
+            and n.split("/")[-1].startswith("UDSFile_")
+            and n.lower().endswith(".json")
+        ]
+        if not names:
+            raise ValueError("No UDSFile_*.json files found inside the ZIP.")
+
+        for name in sorted(names):
             try:
-                date_obj = datetime.strptime(str(rec.get("calendarDate"))[:10], "%Y-%m-%d")
-                resting = float(rec.get("restingHeartRate") or 0)
-                maximum = float(rec.get("maxHeartRate") or 0)
-            except (ValueError, TypeError):
-                continue
-            if resting > 0 and maximum > 0:
-                by_date[date_obj] = (resting, maximum)
+                data = json.loads(archive.read(name).decode("utf-8-sig"))
+            except ValueError:
+                continue  # skip unreadable files
+            records = data if isinstance(data, list) else [data]
+            for rec in records:
+                if not isinstance(rec, dict):
+                    continue
+                try:
+                    date_obj = datetime.strptime(str(rec.get("calendarDate"))[:10], "%Y-%m-%d")
+                    resting = float(rec.get("restingHeartRate") or 0)
+                    maximum = float(rec.get("maxHeartRate") or 0)
+                except (ValueError, TypeError):
+                    continue
+                if resting > 0 and maximum > 0:
+                    by_date[date_obj] = (resting, maximum)
 
     if not by_date:
         raise ValueError("No resting / max heart-rate data found in the ZIP.")
@@ -443,8 +468,8 @@ def _segments(dates, values, min_date, offset_days):
     return segments
 
 
-def generate_artwork(zip_bytes, width, height):
-    dates, resting, maximum = _read_hr_rows(zip_bytes)
+def generate_artwork(zip_path, width, height):
+    dates, resting, maximum = _read_hr_rows(zip_path)
     resting = _rolling_average(resting)
     maximum = _rolling_average(maximum)
 
@@ -480,20 +505,37 @@ def generate_artwork(zip_bytes, width, height):
 `;
 
     // -----------------------------------------------------------------------
+    // PLATFORM + CONSTANTS
+    // -----------------------------------------------------------------------
+    // iPadOS reports itself as a Mac, so also check for touch.
+    const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const DOWNLOAD_NAME = "garmin-artwork-high-resolution.png";
+    const ZIP_PATH = "/tmp/garmin-export.zip";
+    const PAYMENT_MESSAGE = { type: "artworkPaymentSuccess" };
+
+    // -----------------------------------------------------------------------
     // STATE — all in memory. Nothing is written to cookies, localStorage,
     // sessionStorage, IndexedDB or the cache.
     // -----------------------------------------------------------------------
     let pyodidePromise = null;   // Python is loaded once, then shared
-    let uploadedZipBytes = null;
+    let uploadedFile = null;     // a reference to the chosen File (not a copy of its bytes)
     let highResBlob = null;      // the one-and-only render (3000 x 2400 PNG)
     let isPaid = new URLSearchParams(location.search).get("payment") === "success";
     let checkoutState = "idle";  // "idle" | "waiting"
+    let awaitingPayment = false; // true from "Pay" until paid or cancelled
     let popupRef = null;
     let pollTimer = null;
     let hasDownloaded = false;
     let paintedMode = "";
     let paintedBlob = null;
     let isGenerating = false;
+    let sheetUrl = null;
+
+    // Second channel for the "paid" message. On iOS the checkout opens as a
+    // normal tab and the opener link can be lost, so we don't rely on it alone.
+    let payChannel = null;
+    try { if ("BroadcastChannel" in window) payChannel = new BroadcastChannel("heart-story-payment"); } catch (error) {}
 
     // Clean up anything an earlier version of this page may have stored.
     try { indexedDB.deleteDatabase("your-story-garmin"); } catch (error) {}
@@ -511,6 +553,15 @@ def generate_artwork(zip_bytes, width, height):
     const stageBusy = $("stageBusy"), busyMessage = $("busyMessage");
 
     document.querySelectorAll("[data-price]").forEach(node => { node.textContent = PRICE_LABEL; });
+
+    // iOS wording: checkout is a new tab there, not a small window.
+    if (IS_IOS) {
+      $("iosHelp").hidden = false;
+      $("checkoutHint").textContent = "Checkout opens in a new tab. When you’ve paid, come back to this tab — your artwork is waiting here.";
+      $("waitingText").textContent = "Finish checkout in the new tab, then return to this one. It unlocks automatically — please don’t close it.";
+      reopenButton.textContent = "Reopen checkout";
+      downloadLabel.textContent = "Save full-resolution PNG";
+    }
 
     // -----------------------------------------------------------------------
     // Small UI helpers
@@ -533,13 +584,24 @@ def generate_artwork(zip_bytes, width, height):
       return lines[lines.length - 1].replace(/^ValueError:\s*/, "");
     }
 
+    // Older iOS versions have no Blob.arrayBuffer(), so fall back to FileReader.
+    function readFileBytes(blob) {
+      if (blob.arrayBuffer) return blob.arrayBuffer().then(buffer => new Uint8Array(buffer));
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(blob);
+      });
+    }
+
     // -----------------------------------------------------------------------
     // Rendering the page from state — one place decides what every step shows
     // -----------------------------------------------------------------------
     function setStep(id, state) { $(id).dataset.state = state; }
 
     function render() {
-      const hasFile = !!uploadedZipBytes;
+      const hasFile = !!uploadedFile;
       const hasArt = !!highResBlob;
 
       // Step 1 — locked once artwork is paid for (one payment = one artwork)
@@ -686,16 +748,28 @@ def generate_artwork(zip_bytes, width, height):
     }
 
     // THE single place Python renders. Full size, once, kept in memory only.
+    // The ZIP is read just-in-time and handed to Python as a file, so the page
+    // never holds several copies of a large export at once (iOS kills tabs
+    // that use too much memory).
     async function ensureHighRes() {
       if (highResBlob) return highResBlob;
-      if (!uploadedZipBytes) return null;
+      if (!uploadedFile) return null;
       const runtime = await initialisePyodide();
-      runtime.globals.set("zip_bytes", uploadedZipBytes);
-      const proxy = await runtime.runPythonAsync(`
-result = generate_artwork(zip_bytes, 3000, 2400)
+
+      let bytes = await readFileBytes(uploadedFile);
+      runtime.FS.writeFile(ZIP_PATH, bytes);
+      bytes = null;  // let the browser reclaim the JavaScript copy
+
+      try {
+        runtime.globals.set("zip_path", ZIP_PATH);
+        const proxy = await runtime.runPythonAsync(`
+result = generate_artwork(zip_path, 3000, 2400)
 bytes(result)
 `);
-      highResBlob = pythonBytesToBlob(proxy);
+        highResBlob = pythonBytesToBlob(proxy);
+      } finally {
+        try { runtime.FS.unlink(ZIP_PATH); } catch (error) {}
+      }
       return highResBlob;
     }
 
@@ -705,17 +779,26 @@ bytes(result)
     async function handleFile(file) {
       if (!file) return;
       hideNotice(fileError); hideNotice(genError);
-      if (!file.name.toLowerCase().endsWith(".zip") && file.type !== "application/zip") {
+      const looksLikeZip = /\.zip$/i.test(file.name) || file.type === "application/zip" || file.type === "application/x-zip-compressed";
+      if (!looksLikeZip) {
         showNotice(fileError, "That doesn’t look like a ZIP file. Please choose the .zip you downloaded from Garmin.");
         return;
       }
 
+      // Read just the first 4 bytes: proves the file is readable (e.g. finished
+      // downloading from iCloud) and really is a ZIP ("PK"), without loading it all.
       try {
-        uploadedZipBytes = new Uint8Array(await file.arrayBuffer());
+        const head = await readFileBytes(file.slice(0, 4));
+        if (head.length < 4 || head[0] !== 0x50 || head[1] !== 0x4b) {
+          showNotice(fileError, "That file isn’t a valid ZIP. Please choose the .zip you downloaded from Garmin.");
+          return;
+        }
       } catch (error) {
-        showNotice(fileError, "We couldn’t read that file. Please try again.");
+        showNotice(fileError, "We couldn’t read that file. If it’s stored in iCloud, make sure it has finished downloading, then try again.");
         return;
       }
+
+      uploadedFile = file;
       highResBlob = null;   // a new upload invalidates any previous render
       dropTitle.textContent = file.name;
       const size = file.size >= 1048576 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
@@ -739,7 +822,7 @@ bytes(result)
     // Step 2 — create the artwork (the one Python run)
     // -----------------------------------------------------------------------
     generateButton.addEventListener("click", async () => {
-      if (!uploadedZipBytes || isGenerating) return;
+      if (!uploadedFile || isGenerating) return;
       isGenerating = true;
       hideNotice(genError);
       render();
@@ -763,7 +846,9 @@ bytes(result)
     });
 
     // -----------------------------------------------------------------------
-    // Step 3 — pay (checkout in a pop-up so this tab, and the artwork, stay put)
+    // Step 3 — pay
+    // Desktop: a small pop-up window. iOS: a new tab (iOS ignores window sizes).
+    // Either way this tab, and the artwork in it, stay put.
     // -----------------------------------------------------------------------
     function startCheckout() {
       hideNotice(payNotice);
@@ -771,76 +856,92 @@ bytes(result)
         showNotice(payNotice, "Payments aren’t set up yet — add your Stripe Payment Link in index.html.");
         return;
       }
-      popupRef = window.open(
-        STRIPE_PAYMENT_LINK,
-        "stripeCheckout",
-        "popup=yes,width=520,height=760,resizable=yes,scrollbars=yes"
-      );
+      const features = IS_IOS ? "" : "popup=yes,width=520,height=760,resizable=yes,scrollbars=yes";
+      popupRef = window.open(STRIPE_PAYMENT_LINK, "stripeCheckout", features);
       if (!popupRef) {
-        showNotice(payNotice, "Your browser blocked the checkout window. Please allow pop-ups for this site and try again — checkout opens in a small window so your artwork stays safe in this tab.");
+        showNotice(payNotice, IS_IOS
+          ? "Your browser blocked the checkout tab. Please allow pop-ups for this site in your Safari settings and try again — checkout opens in a new tab so your artwork stays safe in this one."
+          : "Your browser blocked the checkout window. Please allow pop-ups for this site and try again — checkout opens in a small window so your artwork stays safe in this tab.");
         return;
       }
+      awaitingPayment = true;
       checkoutState = "waiting";
       render();
       watchCheckoutWindow();
     }
 
-    // If the pop-up closes without us hearing about a payment, say so clearly.
+    // If the checkout window closes without us hearing about a payment, say so clearly.
     function watchCheckoutWindow() {
       clearInterval(pollTimer);
       pollTimer = setInterval(() => {
         if (popupRef && !popupRef.closed) return;
         clearInterval(pollTimer);
-        setTimeout(() => {   // short grace period for the success message to arrive
+        setTimeout(() => {   // grace period for the success message to arrive (slower on iOS)
           if (!isPaid && checkoutState === "waiting") {
             checkoutState = "idle";
             showNotice(payNotice, "The checkout window was closed before payment was confirmed. Your artwork is still here — you can try again whenever you’re ready.");
             render();
           }
-        }, 1500);
+        }, 2500);
       }, 500);
     }
 
+    // Timers are paused while this tab is in the background; pick up again on return.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && checkoutState === "waiting") watchCheckoutWindow();
+    });
+
     payButton.addEventListener("click", startCheckout);
     reopenButton.addEventListener("click", () => {
-      if (popupRef && !popupRef.closed) popupRef.focus();
+      // iOS can't focus another tab from script, so re-opening the named tab is the way back to it.
+      if (!IS_IOS && popupRef && !popupRef.closed) popupRef.focus();
       else startCheckout();
     });
     cancelWaitButton.addEventListener("click", () => {
       clearInterval(pollTimer);
+      awaitingPayment = false;
       checkoutState = "idle";
       render();
     });
 
-    // Runs inside the checkout pop-up after Stripe redirects back here.
+    // Runs inside the checkout window/tab after Stripe redirects back here.
     function isPopupSuccess() {
       const params = new URLSearchParams(location.search);
       return params.get("payment") === "success" && params.get("popup") === "1";
     }
-    function completePopupSuccess() {
-      if (window.opener && !window.opener.closed) {
-        window.opener.postMessage({ type: "artworkPaymentSuccess" }, location.origin);
-        window.close();
-        return true;
-      }
-      return false;
+    function hasLiveOpener() {
+      try { return !!(window.opener && !window.opener.closed); } catch (error) { return false; }
+    }
+    function announcePayment() {
+      try { if (hasLiveOpener()) window.opener.postMessage(PAYMENT_MESSAGE, location.origin); } catch (error) {}
+      try { if (payChannel) payChannel.postMessage(PAYMENT_MESSAGE); } catch (error) {}
     }
 
     // The original tab hears about the payment and unlocks from memory.
-    window.addEventListener("message", event => {
-      if (event.origin !== location.origin) return;
-      if (event.data?.type !== "artworkPaymentSuccess") return;
+    function onPaymentSuccess() {
       clearInterval(pollTimer);
+      awaitingPayment = false;
       checkoutState = "idle";
       isPaid = true;
       hideNotice(payNotice);
       render();
       window.focus();
       scrollToStage();
+    }
+    window.addEventListener("message", event => {
+      if (event.origin !== location.origin) return;
+      if (!event.data || event.data.type !== PAYMENT_MESSAGE.type) return;
+      onPaymentSuccess();
     });
+    if (payChannel) {
+      payChannel.addEventListener("message", event => {
+        if (!event.data || event.data.type !== PAYMENT_MESSAGE.type) return;
+        if (awaitingPayment) onPaymentSuccess();   // ignore other tabs that never started checkout
+      });
+    }
 
     // -----------------------------------------------------------------------
-    // Download
+    // Download / save
     // -----------------------------------------------------------------------
     function downloadFile(url, filename) {
       const anchor = document.createElement("a");
@@ -851,17 +952,56 @@ bytes(result)
       anchor.remove();
     }
 
+    function markDownloaded() {
+      hasDownloaded = true;
+      downloadLabel.textContent = IS_IOS ? "Save again" : "Download again";
+      downloadNote.innerHTML = IS_IOS
+        ? "<strong>Done ✓</strong> Check Photos or Files for your artwork. We don’t keep a copy, so please keep it somewhere safe."
+        : "<strong>Downloaded ✓</strong> Check your Downloads folder. We don’t keep a copy, so please store it somewhere safe.";
+    }
+
+    function openSaveSheet() {
+      if (sheetUrl) URL.revokeObjectURL(sheetUrl);
+      sheetUrl = URL.createObjectURL(highResBlob);
+      $("saveSheetImg").src = sheetUrl;
+      $("saveSheet").hidden = false;
+    }
+    function closeSaveSheet() {
+      $("saveSheet").hidden = true;
+      $("saveSheetImg").removeAttribute("src");
+      if (sheetUrl) { URL.revokeObjectURL(sheetUrl); sheetUrl = null; }
+      markDownloaded();
+    }
+    $("closeSheet").addEventListener("click", closeSaveSheet);
+
+    // iOS: the share sheet is the reliable way to reach Photos / Files. It must be
+    // called straight from the tap, so there is no "await" before navigator.share().
+    function saveOnIOS() {
+      let file = null;
+      try { file = new File([highResBlob], DOWNLOAD_NAME, { type: "image/png" }); } catch (error) {}
+      if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: "My Heart Story" })
+          .then(markDownloaded)
+          .catch(error => {
+            if (error && error.name === "AbortError") return;   // person closed the sheet
+            openSaveSheet();
+          });
+        return;
+      }
+      openSaveSheet();   // no share support: touch-and-hold fallback
+    }
+
     downloadButton.addEventListener("click", () => {
       if (!highResBlob || !isPaid) return;
+      if (IS_IOS) { saveOnIOS(); return; }
       const url = URL.createObjectURL(highResBlob);
-      downloadFile(url, "garmin-artwork-high-resolution.png");
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      hasDownloaded = true;
-      downloadLabel.textContent = "Download again";
-      downloadNote.innerHTML = "<strong>Downloaded ✓</strong> Check your Downloads folder. We don’t keep a copy, so please store it somewhere safe.";
+      downloadFile(url, DOWNLOAD_NAME);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      markDownloaded();
     });
 
     // Nothing is stored, so protect a paid-for artwork from an accidental close.
+    // (iOS Safari ignores this prompt, but it helps on desktop.)
     window.addEventListener("beforeunload", event => {
       if (isPaid && highResBlob && !hasDownloaded) { event.preventDefault(); event.returnValue = ""; }
     });
@@ -869,13 +1009,19 @@ bytes(result)
     // -----------------------------------------------------------------------
     // Start-up
     // -----------------------------------------------------------------------
-    if (isPaid) {
-      const handedBack = isPopupSuccess() && completePopupSuccess();
-      if (!handedBack && isPopupSuccess()) {
-        showNotice(payNotice, "Payment confirmed — you can close this window and return to your artwork.");
-      }
-    }
     render();
+
+    if (isPaid && isPopupSuccess()) {
+      // We are the checkout window/tab. Tell the original tab, then close if it is alive.
+      const openerAlive = hasLiveOpener();
+      announcePayment();
+      if (openerAlive) { try { window.close(); } catch (error) {} }
+      // Still here (iOS often refuses to close, or the original tab is gone): explain what to do.
+      setTimeout(() => {
+        showNotice(payNotice, "Payment confirmed. Switch back to the tab where you started — your artwork unlocks there. If that tab is gone, upload your ZIP here and it will unlock with no second payment.");
+        try { payNotice.scrollIntoView({ block: "center" }); } catch (error) {}
+      }, 500);
+    }
   </script>
 </body>
 </html>
