@@ -136,13 +136,11 @@
     .pill[data-tone="preview"] .dot { background: #d8a031; }
     .pill[data-tone="unlocked"] { background: rgba(47,122,86,.12); color: var(--good); }
     .pill[data-tone="unlocked"] .dot { background: var(--good); }
-    .canvas-wrap { position: relative; aspect-ratio: 4 / 3; background: #0a0a0a; }
-    #preview { width: 100%; height: 100%; display: block; }
-    /* iOS 14 and older have no aspect-ratio support */
-    @supports not (aspect-ratio: 4 / 3) {
-      .canvas-wrap { height: 0; padding-bottom: 75%; }
-      #preview { position: absolute; top: 0; left: 0; }
-    }
+    /* The padding-bottom trick gives the box a real height in every Safari version.
+       (height:100% on a child of an aspect-ratio box can collapse to 0 in Safari,
+       which made the canvas — and the spiral — invisible.) */
+    .canvas-wrap { position: relative; width: 100%; height: 0; padding-bottom: 75%; overflow: hidden; background: #0a0a0a; }
+    #preview { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
     .busy { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: rgba(10,10,10,.78); color: #fff; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
     .busy p { max-width: 320px; font-size: 14px; color: #dfe5e2; }
     .busy .spinner { border-color: rgba(255,255,255,.2); border-top-color: #00d4ff; }
@@ -690,17 +688,57 @@ def generate_artwork(zip_path, width, height):
       ctx.restore();
     }
 
-    async function drawArtwork(blob, watermarked) {
+    // True if the canvas holds anything other than the plain background.
+    function canvasHasArtwork() {
+      try {
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < data.length; i += 4 * 211) {   // sparse sample is plenty
+          if (data[i] > 40 || data[i + 1] > 40 || data[i + 2] > 40) return true;
+        }
+        return false;
+      } catch (error) { return true; }   // can't inspect: assume fine
+    }
+
+    function clearCanvas() { ctx.fillStyle = "#0a0a0a"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+
+    // Two ways to get the PNG onto the canvas. Safari can be fussy with a very
+    // large image, so if one way leaves the canvas blank the other is tried.
+    async function drawViaBitmap(blob) {
+      const bitmap = await createImageBitmap(blob);
+      try { ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height); }
+      finally { if (bitmap.close) bitmap.close(); }
+    }
+    async function drawViaImage(blob) {
       const url = URL.createObjectURL(blob);
       try {
         const image = new Image();
-        await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
-        ctx.imageSmoothingQuality = "high";
+        image.decoding = "sync";
+        await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error("The image could not be decoded.")); image.src = url; });
+        if (image.decode) { try { await image.decode(); } catch (error) {} }
         ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        if (watermarked) drawWatermark();
       } finally {
         URL.revokeObjectURL(url);
       }
+    }
+
+    async function drawArtwork(blob, watermarked) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      const methods = [drawViaImage];
+      if (window.createImageBitmap) methods.push(drawViaBitmap);
+      let lastError = null;
+      for (const method of methods) {
+        try {
+          clearCanvas();
+          await method(blob);
+          if (canvasHasArtwork()) {
+            if (watermarked) drawWatermark();
+            return;
+          }
+          lastError = new Error("The artwork was drawn blank.");
+        } catch (error) { lastError = error; }
+      }
+      throw lastError || new Error("The artwork could not be displayed.");
     }
 
     // The preview is the single full-size render, scaled down. When unpaid the
@@ -712,8 +750,11 @@ def generate_artwork(zip_path, width, height):
       try {
         if (mode === "sample") drawSample();
         else await drawArtwork(highResBlob, mode === "watermarked");
+        hideNotice(genError);
       } catch (error) {
         console.error(error);
+        paintedMode = ""; paintedBlob = null;   // allow a retry on the next render
+        showNotice(genError, "Your artwork was created but this browser couldn’t display the preview (" + friendlyError(error) + "). Try reloading the page, or use a smaller export ZIP.");
       }
     }
 
