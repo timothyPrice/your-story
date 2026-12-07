@@ -314,8 +314,8 @@
         <section class="donate" id="donate" aria-labelledby="h-donate" hidden>
           <h2 id="h-donate">Enjoyed it? Help me build more.</h2>
           <p>This is free to use. If it made you smile, a small donation helps me keep it running and build more tools like it — and get them in front of other people too.</p>
-          <a class="btn primary" href="YOUR_PAYPAL_LINK" target="_blank" rel="noopener">Support this project</a>
-          <p class="fine" style="text-align:center">Entirely optional. PayPal opens in a new tab, so your artwork stays right here.</p>
+          <a class="btn primary" href="https://buy.stripe.com/test_9B6fZgczGcvvdZ5dvp1oI01" target="_blank" rel="noopener">Support this project</a>
+          <p class="fine" style="text-align:center">Entirely optional. Secure checkout by Stripe opens in a new tab, so your artwork stays right here.</p>
         </section>
       </div>
 
@@ -377,7 +377,7 @@
 
   <footer>
     <div class="shell">
-      <div>Private by design · Your Garmin data is processed in your browser and never uploaded · Optional donations via PayPal · Analytics only with your consent <button class="link-btn" id="analyticsSettings" type="button" hidden style="padding:0 4px;font-size:12px">Change</button></div>
+      <div>Private by design · Your Garmin data is processed in your browser and never uploaded · Optional donations via Stripe · Analytics only with your consent <button class="link-btn" id="analyticsSettings" type="button" hidden style="padding:0 4px;font-size:12px">Change</button></div>
       <div>Not affiliated with, endorsed by or sponsored by Garmin Ltd. Garmin is a trademark of Garmin Ltd.</div>
     </div>
   </footer>
@@ -407,8 +407,8 @@
     // -----------------------------------------------------------------------
     // CONFIGURATION
     // -----------------------------------------------------------------------
-    // The optional donation is the PayPal link in the markup above
-    // (search for YOUR_PAYPAL_LINK and replace it with your real link).
+    // The optional donation is the Stripe Payment Link in the markup above
+    // (search for buy.stripe.com and swap the test link for your live one).
 
     // -----------------------------------------------------------------------
     // PYTHON ARTWORK
@@ -1028,7 +1028,7 @@ bytes(result)
     // Until you do, nothing loads and no banner is shown.
     // Only event names are sent — never anything from the Garmin files.
     // -----------------------------------------------------------------------
-    const GA_MEASUREMENT_ID = "G-XXXXXXXXXX";
+    const GA_MEASUREMENT_ID = "G-PES399YD50";
     const CONSENT_KEY = "heart-story-analytics";
     const analyticsConfigured = /^G-[A-Z0-9]{6,}$/.test(GA_MEASUREMENT_ID) && GA_MEASUREMENT_ID !== "G-XXXXXXXXXX";
     let analyticsLoaded = false, analyticsOn = false;
