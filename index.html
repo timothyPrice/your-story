@@ -350,7 +350,8 @@
         <textarea id="feedbackText" placeholder="e.g. I’d love to see my sleep scores as a spiral…"></textarea>
         <button class="btn primary" id="sendFeedback" type="button">Send feedback</button>
         <p class="notice error" id="feedbackError" role="alert" hidden></p>
-        <p class="fine">This opens your email app with your message ready to send to <a href="mailto:tpmothyjohn@gmail.com">tpmothyjohn@gmail.com</a>. Nothing from your Garmin data is included.</p>
+        <p class="notice info" id="feedbackStatus" role="status" hidden></p>
+        <p class="fine">Your message is emailed straight to me. Nothing from your Garmin data is included.</p>
       </div>
     </section>
 
@@ -525,11 +526,15 @@ def generate_artwork(zip_path, width, height, bg="#0a0a0a", rest_colour="#00d4ff
     # Line weight scales with image size so preview and hi-res look the same.
     line_px = max(1.2, 0.0015 * min(width, height))
     lw = line_px * 72.0 / dpi
+    # Every break in the spiral (a gap in the data) flips both lines between the
+    # normal weight and a slightly heavier one. Change 1.6 to taste.
+    lw_thick = lw * 1.6
 
     for values, colour in ((resting, rest_colour), (maximum, max_colour)):
-        for seg in _segments(dates, values, min_date, offset_days):
+        for index, seg in enumerate(_segments(dates, values, min_date, offset_days)):
             xs, ys = zip(*seg)
-            ax.plot(xs, ys, color=colour, linewidth=lw, alpha=0.9)
+            width_now = lw if index % 2 == 0 else lw_thick
+            ax.plot(xs, ys, color=colour, linewidth=width_now, alpha=0.9)
 
     ax.set_aspect("equal")
     ax.margins(0.03)
@@ -1076,16 +1081,51 @@ bytes(result)
     }
 
     // -----------------------------------------------------------------------
-    // Feedback — opens the person's own email app; nothing is sent by this page
+    // Feedback — emailed to the site owner through Formspree (formspree.io).
+    // Set up: create a free Formspree form with your email address, then paste its
+    // endpoint (looks like https://formspree.io/f/abcdwxyz) below. Only the
+    // message text is sent — never anything from the Garmin files.
+    // Until an endpoint is set, the button falls back to opening the visitor's
+    // own email app (mailto), so it still works.
     // -----------------------------------------------------------------------
-    $("sendFeedback").addEventListener("click", () => {
-      const text = $("feedbackText").value.trim();
-      const error = $("feedbackError");
+    const FEEDBACK_ENDPOINT = "https://formspree.io/f/xvkrojed";
+    const FEEDBACK_EMAIL = "tpmothyjohn@gmail.com";
+
+    $("sendFeedback").addEventListener("click", async () => {
+      const button = $("sendFeedback");
+      const field = $("feedbackText");
+      const text = field.value.trim();
+      const error = $("feedbackError"), status = $("feedbackStatus");
+      hideNotice(error); hideNotice(status);
       if (!text) { showNotice(error, "Please write your idea or feedback first."); return; }
-      hideNotice(error);
       const subject = "Your Heart Story — ideas & feedback";
-      track("feedback_sent");
-      location.href = "mailto:tpmothyjohn@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(text);
+
+      // Not set up yet: fall back to the visitor's email app.
+      if (FEEDBACK_ENDPOINT.includes("REPLACE_ME")) {
+        track("feedback_sent");
+        location.href = "mailto:" + FEEDBACK_EMAIL + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(text);
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "Sending…";
+      try {
+        const response = await fetch(FEEDBACK_ENDPOINT, {
+          method: "POST",
+          headers: { "Accept": "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, _subject: subject })
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        field.value = "";
+        showNotice(status, "Thank you — your message has been sent.");
+        track("feedback_sent");
+      } catch (err) {
+        console.error(err);
+        showNotice(error, "Sorry, that didn’t send. Please try again, or email " + FEEDBACK_EMAIL + " directly.");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Send feedback";
+      }
     });
 
     // -----------------------------------------------------------------------
