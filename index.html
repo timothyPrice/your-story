@@ -9,7 +9,6 @@
 
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
   <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
-  <script async src="https://js.stripe.com/v3/buy-button.js"></script>
 
   <style>
     :root {
@@ -147,6 +146,34 @@
     .busy .spinner { border-color: rgba(255,255,255,.2); border-top-color: #00d4ff; }
     .stage-note { padding: 14px 18px 16px; color: var(--muted); font-size: 13px; text-align: center; }
 
+    /* ---------- Donation card ---------- */
+    .donate { margin-top: 0; padding: 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+    .donate h2 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.01em; }
+    .donate > p { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+    @media (max-width: 480px) { .donate { padding: 18px; } }
+
+    /* ---------- Feedback ---------- */
+    .feedback { padding: 0 0 56px; }
+    .feedback-card { max-width: 760px; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+    .feedback-card h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.01em; }
+    .feedback-card > p { color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+    .feedback-card label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+    .feedback-card textarea { display: block; width: 100%; min-height: 130px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid #bdc7c3; border-radius: 12px; background: #fff; color: var(--ink); font: 16px/1.5 Inter, system-ui, -apple-system, sans-serif; resize: vertical; -webkit-appearance: none; appearance: none; }
+    .feedback-card textarea:focus { outline: 3px solid rgba(49,86,77,.35); border-color: var(--forest); }
+    .feedback-card .btn { width: auto; min-width: 200px; }
+    @media (max-width: 480px) { .feedback-card { padding: 18px; } .feedback-card .btn { width: 100%; } }
+
+    /* ---------- Analytics consent banner ---------- */
+    .consent { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2500; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(38,54,49,.12); }
+    .consent-inner { width: min(1160px, 100%); margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .consent p { font-size: 14px; color: var(--ink); }
+    .consent-actions { display: flex; gap: 10px; flex: none; }
+    .consent .btn { width: auto; min-height: 44px; padding: 0 18px; margin: 0; }
+    @media (max-width: 640px) {
+      .consent-inner { flex-direction: column; align-items: stretch; gap: 12px; }
+      .consent-actions .btn { flex: 1; }
+    }
+
     /* ---------- Save sheet (iOS fallback: touch and hold to save) ---------- */
     .sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(10,10,10,.72); }
     .sheet-card { width: min(520px, 100%); max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 20px; background: var(--paper); text-align: center; }
@@ -234,10 +261,10 @@
         <section class="step" id="step2" data-state="locked" aria-labelledby="h-step2">
           <div class="step-head">
             <span class="num"><span class="n">2</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-            <div><h2 id="h-step2">See your free preview</h2><p class="step-sub">Drawn on your device — nothing is uploaded.</p></div>
+            <div><h2 id="h-step2">Create your artwork</h2><p class="step-sub">Drawn on your device — nothing is uploaded.</p></div>
           </div>
           <div class="step-body">
-            <button class="btn primary" id="generatePreview" type="button" disabled>Generate free preview</button>
+            <button class="btn primary" id="generatePreview" type="button" disabled>Create my artwork</button>
             <p class="notice error" id="genError" role="alert" hidden></p>
             <p class="fine" id="genHint">Large exports can take a little while — the first time is the slowest.</p>
           </div>
@@ -247,56 +274,37 @@
         <section class="step" id="step3" data-state="locked" aria-labelledby="h-step3">
           <div class="step-head">
             <span class="num"><span class="n">3</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-            <div><h2 id="h-step3">Unlock &amp; download</h2><p class="step-sub" id="step3Sub">Get the full-resolution, watermark-free file.</p></div>
+            <div><h2 id="h-step3">Download</h2><p class="step-sub" id="step3Sub">Free and full-resolution.</p></div>
           </div>
-          <div class="step-body" id="payBody" aria-live="polite">
+          <div class="step-body" aria-live="polite">
 
-            <!-- locked -->
+            <!-- before the artwork exists -->
             <div class="pay-mode" data-for="locked">
-              <p class="fine" style="margin-top:0">Create your preview first. Once you’re happy with it, you can unlock the full-resolution file here for <strong data-price></strong>.</p>
+              <p class="fine" style="margin-top:0">Create your artwork first. Then you can download the full-resolution file here — it’s free.</p>
             </div>
 
-            <!-- ready to pay -->
+            <!-- artwork ready -->
             <div class="pay-mode" data-for="ready" hidden>
-              <div class="price-row"><span>Full-resolution PNG · one-off</span><strong class="price" data-price></strong></div>
               <ul class="perks">
                 <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>3000 × 2400 px — print-ready at 10 × 8 in (300 DPI)</span></li>
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>No watermark — exactly the artwork you previewed</span></li>
-                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Instant download — no waiting, no account</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Exactly the artwork you see on screen</span></li>
+                <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Free — no account, no card needed</span></li>
               </ul>
-              <stripe-buy-button
-                buy-button-id="buy_btn_1UiwPOC56gxDJoAlJMZzbGyW"
-                publishable-key="pk_test_51UiErAC56gxDJoAlwrrCIhMAX2fenzrv1ACj3nUkRowA90C8NSsfvuCf7uflHtCYeY9tnvPXRedtt9OobpHbmdA6006nx2xDxD"
-              >
-              </stripe-buy-button>
-              <p class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/></svg>Secure checkout by Stripe. We never see your card details.</p>
-              <p class="fine" id="checkoutNote" style="text-align:center"><strong>Heads up:</strong> checkout takes over this page. Your artwork is kept safely in this browser while you pay — when you come back it unlocks automatically, ready to download.</p>
-            </div>
-
-            <!-- paid, artwork ready -->
-            <div class="pay-mode" data-for="success" hidden>
-              <div class="success-banner">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
-                Payment confirmed — thank you!
-              </div>
               <button class="btn primary big" id="downloadButton" type="button">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
                 <span id="downloadLabel">Download full-resolution PNG</span>
               </button>
-              <p class="fine" id="downloadNote"><strong>Save it now:</strong> we keep no copy on our servers. It’s stored in this browser only until you download it.</p>
+              <p class="fine" id="downloadNote"><strong>Save it now:</strong> we don’t keep a copy. If you close or refresh this page you’ll need to upload your ZIP again.</p>
             </div>
-
-            <!-- paid, but this page has no artwork yet (e.g. returned in a new tab) -->
-            <div class="pay-mode" data-for="pending" hidden>
-              <div class="success-banner">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
-                Payment confirmed
-              </div>
-              <p class="fine" style="margin-top:0">We couldn’t find your earlier artwork in this browser. Upload your Garmin ZIP in step 1 and create your artwork — it will unlock automatically, no second payment needed.</p>
-            </div>
-
-            <p class="notice info" id="payNotice" role="status" hidden></p>
           </div>
+        </section>
+
+        <!-- Optional donation -->
+        <section class="donate" id="donate" aria-labelledby="h-donate" hidden>
+          <h2 id="h-donate">Enjoyed it? Help me build more.</h2>
+          <p>This is free to use. If it made you smile, a small donation helps me keep it running and build more tools like it — and get them in front of other people too.</p>
+          <a class="btn primary" href="YOUR_PAYPAL_LINK" target="_blank" rel="noopener">Support this project</a>
+          <p class="fine" style="text-align:center">Entirely optional. PayPal opens in a new tab, so your artwork stays right here.</p>
         </section>
       </div>
 
@@ -319,29 +327,56 @@
       </aside>
     </section>
 
+    <section class="shell feedback" aria-labelledby="feedbackTitle">
+      <div class="feedback-card">
+        <h2 id="feedbackTitle">What should I make next?</h2>
+        <p>Is there other data you’d love to see turned into a picture — sleep, steps, stress, runs, something else? Send me your ideas or any feedback.</p>
+        <label for="feedbackText">Your ideas or feedback</label>
+        <textarea id="feedbackText" placeholder="e.g. I’d love to see my sleep scores as a spiral…"></textarea>
+        <button class="btn primary" id="sendFeedback" type="button">Send feedback</button>
+        <p class="notice error" id="feedbackError" role="alert" hidden></p>
+        <p class="fine">This opens your email app with your message ready to send to <a href="mailto:tpmothyjohn@gmail.com">tpmothyjohn@gmail.com</a>. Nothing from your Garmin data is included.</p>
+      </div>
+    </section>
+
     <section class="shell faq" aria-labelledby="faqTitle">
       <h2 id="faqTitle">Good to know</h2>
       <details>
         <summary>Is my data uploaded anywhere?</summary>
-        <p>No. Your ZIP is read and drawn entirely inside your browser. Nothing is sent to a server. Your ZIP is never stored; only the finished artwork is held in this browser while you pay, and it is deleted once you’ve downloaded it (or after 24 hours).</p>
+        <p>No. Your ZIP is read and drawn entirely inside your browser. Nothing is sent to a server and nothing is saved on your device — not the ZIP, not the artwork. If you accept analytics, anonymous visit and button-click counts (like “download”) are collected with Google Analytics — never anything from your Garmin data.</p>
       </details>
       <details>
-        <summary>What do I get when I pay?</summary>
-        <p>A 3000 × 2400 pixel PNG with no watermark — 10 × 8 inches at 300 DPI, ready to print and frame.</p>
+        <summary>What do I get?</summary>
+        <p>A free 3000 × 2400 pixel PNG — 10 × 8 inches at 300 DPI, ready to print and frame.</p>
+      </details>
+      <details>
+        <summary>Is it really free? What are donations for?</summary>
+        <p>Yes — creating and downloading your artwork costs nothing. If you’d like to support the project, there’s an optional donation button once your artwork is ready. Donating doesn’t change what you get.</p>
       </details>
       <details>
         <summary>Can I come back and download it later?</summary>
-        <p>Please download it as soon as you’ve paid. Your artwork stays in this browser (not on any server) until you download it or 24 hours pass. If your browser cleared it, just upload your ZIP again and it unlocks with no second payment.</p>
+        <p>Because nothing is stored, please download your file before you leave. If you close or refresh the page, upload your ZIP again to rebuild it.</p>
       </details>
     </section>
   </main>
 
   <footer>
     <div class="shell">
-      <div>Private by design · Your Garmin data is processed in your browser and never uploaded · Payments by Stripe</div>
+      <div>Private by design · Your Garmin data is processed in your browser and never uploaded · Optional donations via PayPal · Analytics only with your consent <button class="link-btn" id="analyticsSettings" type="button" hidden style="padding:0 4px;font-size:12px">Change</button></div>
       <div>Not affiliated with, endorsed by or sponsored by Garmin Ltd. Garmin is a trademark of Garmin Ltd.</div>
     </div>
   </footer>
+
+  <!-- Analytics consent (only shown once a Google Analytics ID is configured) -->
+  <div class="consent" id="consentBanner" role="region" aria-label="Analytics consent" hidden>
+    <div class="consent-inner">
+      <p>May I use Google Analytics to count visits and button clicks? It sets cookies, collects no personal details, and never sees your Garmin data.</p>
+      <div class="consent-actions">
+        <button class="btn ghost" id="consentDecline" type="button">No thanks</button>
+        <button class="btn primary" id="consentAccept" type="button">Accept</button>
+      </div>
+    </div>
+  </div>
 
   <!-- iOS fallback: shows the full-size image so it can be saved with touch-and-hold -->
   <div class="sheet" id="saveSheet" role="dialog" aria-modal="true" aria-labelledby="saveSheetTitle" hidden>
@@ -357,10 +392,8 @@
     // -----------------------------------------------------------------------
     // CONFIGURATION
     // -----------------------------------------------------------------------
-    // Checkout is the Stripe Buy Button in the markup above. In the Stripe
-    // Dashboard, set that button's confirmation redirect ("Don't show
-    // confirmation page") to:  https://YOUR-SITE/?payment=success
-    const PRICE_LABEL = "£2";
+    // The optional donation is the PayPal link in the markup above
+    // (search for YOUR_PAYPAL_LINK and replace it with your real link).
 
     // -----------------------------------------------------------------------
     // PYTHON ARTWORK
@@ -511,7 +544,6 @@ def generate_artwork(zip_path, width, height):
     let pyodidePromise = null;   // Python is loaded once, then shared
     let uploadedFile = null;     // a reference to the chosen File (not a copy of its bytes)
     let highResBlob = null;      // the one-and-only render (3000 x 2400 PNG)
-    let isPaid = new URLSearchParams(location.search).get("payment") === "success";
     let hasDownloaded = false;
     let paintedMode = "";
     let paintedBlob = null;
@@ -521,18 +553,18 @@ def generate_artwork(zip_path, width, height):
     // Clean up anything an earlier version of this page may have stored.
     try { indexedDB.deleteDatabase("your-story-garmin"); } catch (error) {}
     try { localStorage.removeItem("artworkPaymentConfirmed"); } catch (error) {}
+    try { indexedDB.deleteDatabase("heart-story-pending"); } catch (error) {}
 
     const $ = id => document.getElementById(id);
     const dropzone = $("dropzone"), fileInput = $("fileInput");
     const dropTitle = $("dropTitle"), dropHint = $("dropHint");
-    const fileError = $("fileError"), genError = $("genError"), payNotice = $("payNotice");
+    const fileError = $("fileError"), genError = $("genError");
     const generateButton = $("generatePreview");
         const downloadButton = $("downloadButton"), downloadLabel = $("downloadLabel"), downloadNote = $("downloadNote");
     const canvas = $("preview"), ctx = canvas.getContext("2d");
     const statusPill = $("statusPill"), statusText = $("statusText"), stageDims = $("stageDims"), stageNote = $("stageNote");
     const stageBusy = $("stageBusy"), busyMessage = $("busyMessage");
 
-    document.querySelectorAll("[data-price]").forEach(node => { node.textContent = PRICE_LABEL; });
 
     if (IS_IOS) {
       $("iosHelp").hidden = false;
@@ -580,46 +612,33 @@ def generate_artwork(zip_path, width, height):
       const hasFile = !!uploadedFile;
       const hasArt = !!highResBlob;
 
-      // Step 1 — locked once artwork is paid for (one payment = one artwork)
-      const lockUpload = isPaid && hasArt;
+      // Step 1
       setStep("step1", hasFile ? "done" : "active");
-      fileInput.disabled = lockUpload;
-      dropzone.classList.toggle("is-locked", lockUpload);
       dropzone.classList.toggle("has-file", hasFile);
 
       // Step 2
       setStep("step2", hasArt ? "done" : !hasFile ? "locked" : "active");
       generateButton.disabled = !hasFile || isGenerating || hasArt;
       generateButton.textContent = isGenerating ? "Creating your artwork…"
-        : hasArt ? "Preview ready ✓"
-        : isPaid ? "Create my artwork" : "Generate free preview";
+        : hasArt ? "Artwork ready ✓" : "Create my artwork";
       $("genHint").hidden = hasArt;
 
-      // Step 3
-      let mode;
-      if (hasArt && isPaid) mode = "success";
-      else if (isPaid) mode = "pending";
-      else if (hasArt) mode = "ready";
-      else mode = "locked";
-      document.querySelectorAll(".pay-mode").forEach(node => { node.hidden = node.dataset.for !== mode; });
-      setStep("step3", mode === "locked" ? "locked" : mode === "success" ? "done" : "active");
-      $("step3Sub").textContent = mode === "success" ? "Your file is ready."
-        : mode === "pending" ? "Payment received — one more step."
-        : "Get the full-resolution, watermark-free file.";
+      // Step 3 — free download
+      document.querySelectorAll(".pay-mode").forEach(node => { node.hidden = node.dataset.for !== (hasArt ? "ready" : "locked"); });
+      setStep("step3", hasArt ? "active" : "locked");
+
+      // Optional donation: offered once there is artwork
+      $("donate").hidden = !hasArt;
 
       // Preview card
       if (!hasArt) {
         statusPill.dataset.tone = "sample"; statusText.textContent = "Sample";
         stageDims.textContent = "Example artwork";
         stageNote.textContent = "This is a sample. Add your Garmin ZIP to see your own.";
-      } else if (!isPaid) {
-        statusPill.dataset.tone = "preview"; statusText.textContent = "Preview";
-        stageDims.textContent = "Watermarked · 1200 × 900";
-        stageNote.textContent = "This is your artwork. Unlock the full-resolution file to remove the watermark.";
       } else {
-        statusPill.dataset.tone = "unlocked"; statusText.textContent = "Unlocked";
+        statusPill.dataset.tone = "unlocked"; statusText.textContent = "Ready";
         stageDims.textContent = "Full size · 3000 × 2400 px";
-        stageNote.textContent = "Your full-resolution artwork is ready to download.";
+        stageNote.textContent = "Your full-resolution artwork is ready to download — free.";
       }
       paintStage();
     }
@@ -644,26 +663,6 @@ def generate_artwork(zip_path, width, height):
         }
         ctx.strokeStyle = colour; ctx.globalAlpha = 0.9; ctx.stroke(); ctx.globalAlpha = 1;
       });
-    }
-
-    function drawWatermark() {
-      const w = canvas.width, h = canvas.height;
-      ctx.save();
-      ctx.translate(w / 2, h / 2);
-      ctx.rotate(-Math.PI / 7);
-      ctx.font = "bold 58px Georgia, serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.lineWidth = 2;
-      ctx.fillStyle = "rgba(255,255,255,0.20)";
-      ctx.strokeStyle = "rgba(0,0,0,0.35)";
-      for (let y = -h; y <= h; y += 210) {
-        for (let x = -w; x <= w; x += 380) {
-          const ox = (Math.round(y / 210) % 2) * 190;
-          ctx.strokeText("PREVIEW", x + ox, y);
-          ctx.fillText("PREVIEW", x + ox, y);
-        }
-      }
-      ctx.restore();
     }
 
     // True if the canvas holds anything other than the plain background.
@@ -699,7 +698,7 @@ def generate_artwork(zip_path, width, height):
       }
     }
 
-    async function drawArtwork(blob, watermarked) {
+    async function drawArtwork(blob) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
       const methods = [drawViaImage];
@@ -709,25 +708,21 @@ def generate_artwork(zip_path, width, height):
         try {
           clearCanvas();
           await method(blob);
-          if (canvasHasArtwork()) {
-            if (watermarked) drawWatermark();
-            return;
-          }
+          if (canvasHasArtwork()) return;
           lastError = new Error("The artwork was drawn blank.");
         } catch (error) { lastError = error; }
       }
       throw lastError || new Error("The artwork could not be displayed.");
     }
 
-    // The preview is the single full-size render, scaled down. When unpaid the
-    // watermark is baked into the canvas; once paid it is redrawn clean.
+    // The preview is the single full-size render, scaled down.
     async function paintStage() {
-      const mode = !highResBlob ? "sample" : isPaid ? "clean" : "watermarked";
+      const mode = !highResBlob ? "sample" : "artwork";
       if (mode === paintedMode && highResBlob === paintedBlob) return;
       paintedMode = mode; paintedBlob = highResBlob;
       try {
         if (mode === "sample") drawSample();
-        else await drawArtwork(highResBlob, mode === "watermarked");
+        else await drawArtwork(highResBlob);
         hideNotice(genError);
       } catch (error) {
         console.error(error);
@@ -793,63 +788,6 @@ bytes(result)
     }
 
     // -----------------------------------------------------------------------
-    // Keeping the finished artwork across the trip to Stripe checkout.
-    // Only the PNG is stored (never the ZIP), only in this browser, and it is
-    // deleted after download or after 24 hours.
-    // -----------------------------------------------------------------------
-    const STORE_DB = "heart-story-pending", STORE_NAME = "art", STORE_KEY = "current";
-    const STORE_MAX_AGE = 24 * 60 * 60 * 1000;
-
-    function idbOpen() {
-      return new Promise((resolve, reject) => {
-        if (!window.indexedDB) { reject(new Error("IndexedDB unavailable")); return; }
-        let request;
-        try { request = indexedDB.open(STORE_DB, 1); } catch (error) { reject(error); return; }
-        request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-        request.onblocked = () => reject(new Error("IndexedDB blocked"));
-      });
-    }
-    async function idbRun(mode, action) {
-      const db = await idbOpen();
-      try {
-        return await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, mode);
-          const request = action(tx.objectStore(STORE_NAME));
-          tx.oncomplete = () => resolve(request && request.result);
-          tx.onerror = () => reject(tx.error);
-          tx.onabort = () => reject(tx.error || new Error("Storage aborted"));
-        });
-      } finally { db.close(); }
-    }
-    function clearSavedArtwork() {
-      return idbRun("readwrite", store => store.delete(STORE_KEY)).catch(() => {});
-    }
-    async function saveForCheckout() {
-      if (!highResBlob || isPaid) return;
-      const note = $("checkoutNote");
-      try {
-        const bytes = await readFileBytes(highResBlob);   // ArrayBuffer is the most reliable thing to store on iOS
-        await idbRun("readwrite", store => store.put({ png: bytes.buffer, saved: Date.now() }, STORE_KEY));
-      } catch (error) {
-        console.warn("Could not keep the artwork for checkout:", error);
-        note.innerHTML = "<strong>Heads up:</strong> checkout takes over this page and your browser won’t let us keep your artwork meanwhile. After paying, come back and upload your ZIP again — it unlocks automatically, no second payment.";
-      }
-    }
-    async function restoreSavedArtwork() {
-      try {
-        const record = await idbRun("readonly", store => store.get(STORE_KEY));
-        if (record && record.png && Date.now() - record.saved < STORE_MAX_AGE) {
-          highResBlob = new Blob([record.png], { type: "image/png" });
-          return true;
-        }
-        if (record) await clearSavedArtwork();   // expired
-      } catch (error) { console.warn("Could not restore the artwork:", error); }
-      return false;
-    }
-
-    // -----------------------------------------------------------------------
     // Step 1 — upload
     // -----------------------------------------------------------------------
     async function handleFile(file) {
@@ -911,7 +849,7 @@ bytes(result)
         setBusy("Reading your Garmin data and drawing your spiral…");
         await nextPaint();
         await ensureHighRes();
-        await saveForCheckout();
+        if (highResBlob) track("artwork_created");
       } catch (error) {
         console.error(error);
         showNotice(genError, "We couldn’t create the artwork: " + friendlyError(error));
@@ -936,7 +874,6 @@ bytes(result)
 
     function markDownloaded() {
       hasDownloaded = true;
-      clearSavedArtwork();
       downloadLabel.textContent = IS_IOS ? "Save again" : "Download again";
       downloadNote.innerHTML = IS_IOS
         ? "<strong>Done ✓</strong> Check Photos or Files for your artwork. We don’t keep a copy, so please keep it somewhere safe."
@@ -975,7 +912,8 @@ bytes(result)
     }
 
     downloadButton.addEventListener("click", () => {
-      if (!highResBlob || !isPaid) return;
+      if (!highResBlob) return;
+      track("download_artwork");
       if (IS_IOS) { saveOnIOS(); return; }
       const url = URL.createObjectURL(highResBlob);
       downloadFile(url, DOWNLOAD_NAME);
@@ -986,7 +924,73 @@ bytes(result)
     // Nothing is stored, so protect a paid-for artwork from an accidental close.
     // (iOS Safari ignores this prompt, but it helps on desktop.)
     window.addEventListener("beforeunload", event => {
-      if (isPaid && highResBlob && !hasDownloaded) { event.preventDefault(); event.returnValue = ""; }
+      if (highResBlob && !hasDownloaded) { event.preventDefault(); event.returnValue = ""; }
+    });
+
+    // -----------------------------------------------------------------------
+    // Analytics — Google Analytics 4, loaded ONLY after the visitor accepts.
+    // Replace the placeholder with your Measurement ID (looks like G-AB12CD34EF).
+    // Until you do, nothing loads and no banner is shown.
+    // Only event names are sent — never anything from the Garmin files.
+    // -----------------------------------------------------------------------
+    const GA_MEASUREMENT_ID = "G-PES399YD50";
+    const CONSENT_KEY = "heart-story-analytics";
+    const analyticsConfigured = /^G-[A-Z0-9]{6,}$/.test(GA_MEASUREMENT_ID) && GA_MEASUREMENT_ID !== "G-XXXXXXXXXX";
+    let analyticsLoaded = false, analyticsOn = false;
+
+    function readConsent() { try { return localStorage.getItem(CONSENT_KEY); } catch (error) { return null; } }
+    function saveConsent(value) { try { localStorage.setItem(CONSENT_KEY, value); } catch (error) {} }
+
+    function loadAnalytics() {
+      analyticsOn = true;
+      if (window.gtag) { gtag("consent", "update", { analytics_storage: "granted" }); return; }
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { dataLayer.push(arguments); };
+      gtag("consent", "default", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+      gtag("js", new Date());
+      gtag("config", GA_MEASUREMENT_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(GA_MEASUREMENT_ID);
+      document.head.appendChild(script);
+      analyticsLoaded = true;
+    }
+    function stopAnalytics() {
+      analyticsOn = false;
+      if (window.gtag) gtag("consent", "update", { analytics_storage: "denied" });
+    }
+    function track(eventName) {
+      if (analyticsOn && window.gtag) gtag("event", eventName);
+    }
+
+    function setConsent(value) {
+      saveConsent(value);
+      $("consentBanner").hidden = true;
+      if (value === "granted") loadAnalytics(); else stopAnalytics();
+    }
+    $("consentAccept").addEventListener("click", () => setConsent("granted"));
+    $("consentDecline").addEventListener("click", () => setConsent("denied"));
+    $("analyticsSettings").addEventListener("click", () => { $("consentBanner").hidden = false; });
+    document.querySelector("#donate a").addEventListener("click", () => track("donate_click"));
+
+    if (analyticsConfigured) {
+      $("analyticsSettings").hidden = false;
+      const saved = readConsent();
+      if (saved === "granted") loadAnalytics();
+      else if (saved !== "denied") $("consentBanner").hidden = false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Feedback — opens the person's own email app; nothing is sent by this page
+    // -----------------------------------------------------------------------
+    $("sendFeedback").addEventListener("click", () => {
+      const text = $("feedbackText").value.trim();
+      const error = $("feedbackError");
+      if (!text) { showNotice(error, "Please write your idea or feedback first."); return; }
+      hideNotice(error);
+      const subject = "Your Heart Story — ideas & feedback";
+      track("feedback_sent");
+      location.href = "mailto:tpmothyjohn@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(text);
     });
 
     // -----------------------------------------------------------------------
@@ -994,18 +998,6 @@ bytes(result)
     // -----------------------------------------------------------------------
     render();
 
-    // Back from Stripe: bring the earlier artwork back so it can be downloaded.
-    if (isPaid && !highResBlob) {
-      setBusy("Restoring your artwork…");
-      restoreSavedArtwork().then(restored => {
-        setBusy(null);
-        if (restored && !uploadedFile) {
-          dropTitle.textContent = "Your earlier upload";
-          dropHint.textContent = "Artwork restored — ready to download";
-        }
-        render();
-      });
-    }
   </script>
 </body>
 </html>
